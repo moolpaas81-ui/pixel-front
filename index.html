@@ -51,6 +51,16 @@ body.intro #top,body.intro #bar,body.intro #help,body.intro #card,body.intro #so
 #iStart:active{transform:translateY(4px);box-shadow:0 2px 0 #8a2d12}
 #iStart:focus-visible{outline:3px solid #fff;outline-offset:4px}
 @keyframes iPulse{50%{filter:brightness(1.15);transform:scale(1.04)}}
+#iMP{display:flex;gap:10px;justify-content:center;margin-top:18px}
+#iMP button,#mpBox button{font:17px "Do Hyeon",sans-serif;padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.45);background:rgba(20,26,22,.72);color:#fff;cursor:pointer;touch-action:manipulation}
+#iMP button:hover,#mpBox button:hover{background:rgba(60,70,62,.85)}
+#mpBox{display:none;margin:16px auto 0;max-width:360px;background:rgba(10,14,12,.78);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:12px 14px;text-align:left;font:14px "Do Hyeon",sans-serif}
+#mpBox input{font:17px "Do Hyeon",sans-serif;padding:6px 8px;border-radius:7px;border:0;width:110px;text-align:center}
+#mpBox .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+#mpBox .pl{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}#mpBox .pl span{padding:3px 9px;border-radius:9px;border:1px solid;background:rgba(0,0,0,.35)}
+#mpBox #mpSt{color:#ffe08a;min-height:18px}#mpBox button.go{background:linear-gradient(#ff7a4d,#e0451c);border-color:#ffd2b8;font-size:20px}
+#netLost{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.6);color:#fff;font:22px "Do Hyeon",sans-serif;text-align:center}
+#netLost button{margin-top:14px;font:18px "Do Hyeon",sans-serif;padding:8px 20px;border-radius:10px}
 #intro .hint{margin-top:26px;font-size:12.5px;color:#b9c4b9;text-shadow:0 1px 3px #000}
 #load{position:fixed;inset:0;z-index:9;display:grid;place-content:center;text-align:center;background:#1a211d;color:var(--ink)}
 #load h1{font:34px/1.1 "Do Hyeon",sans-serif;margin:0 0 8px}
@@ -89,6 +99,7 @@ import {Grenades} from './grenade.js';
 import {Vehicles} from './vehicles.js';
 import {Audio3D} from './audio.js';
 import {Game} from './game.js';
+import {makeNet,SLOTS} from './net.js';
 {
 const $=id=>document.getElementById(id);
 const lp=$('lp');
@@ -495,7 +506,8 @@ function cutStep(dt){if(!GAME)return;const P=GAME.P;
 function startGame(){if(GAME)return;if(!SOL)solInit();solOn=true;sb.hidden=true;for(const s of [...squad,...crowd]){s.off=true;s.root.visible=false}
   if(enemyG)enemyG.visible=false;zoneG.visible=false;showNames=true;$('bName').classList.add('on');ctl.enabled=false;fly=null;if(AU){AU.setOn(true);AU.unlock();$('bSnd').classList.add('on')}$('card').style.display='none';
   /* 건물은 원형 잘라내기 대신 건물별 흐림 사용 */scene.traverse(o=>{if(o.isInstancedMesh&&!(enemyG&&o.parent===enemyG))cutMat(o.material);if(o.userData.props)cutMat(o.material)});
-  GAME=Game({THREE,scene,camera,ctl,renderer,M,hAt,OX,OZ,PLAN,ZN,zoneAt,inBld,SOL,CB,GR,VEH,AU,shoot,onShot,boom:(p,k)=>onBoom(p,k),warnFor,chunks:()=>chunks.map(c=>c.m),hqIdx:M.blds.indexOf(HQ)});P=GAME.P}
+  GAME=Game({THREE,scene,camera,ctl,renderer,M,hAt,OX,OZ,PLAN,ZN,zoneAt,inBld,SOL,CB,GR,VEH,AU,shoot,onShot,boom:(p,k)=>onBoom(p,k),warnFor,NET:NETo,SLOTS,onLost:t=>netLost(t),chunks:()=>chunks.map(c=>c.m),hqIdx:M.blds.indexOf(HQ)});P=GAME.P}
+let NETo=null;function netLost(t){if(document.getElementById('netLost'))return;const d=document.createElement('div');d.id='netLost';d.innerHTML=`<div>${t}<br><button onclick="location.reload()">처음으로</button></div>`;document.body.appendChild(d);if(GAME)GAME.on=false}
 let enemyOn=false,GR=null,gAim=false,gTgt=null,shake=0,lastAutoG=0,CB=null,SOL=null,solOn=false,squad=[],crowd=[],P=null,follow=true,autoP=true,crowdOn=false;
 const SVp=(M.props||[]).find(o=>o.k==='statue')||{x:HQ.cx,z:HQ.cz};const SCX=SVp.x-OX,SCZ=SVp.z-OZ;
 const TASKS=[['walk',5],['strafe',4],['fire',1.8],['run',4],['cwalk',4],['reload',2.1],['throw',1.5],['roll',1.1],['back',3],['idle',2],['die',3.4]];
@@ -508,16 +520,16 @@ function onShot(s){s.fl.getWorldPosition(gTmp);if(s.tgt)gDir.subVectors(s.tgt,gT
 function shoot(o,dir,s){let t=trc.find(t=>t.life<=0);if(!t){if(trc.length>90)return;t={m:new THREE.Mesh(trGeo,trMat),life:0};scene.add(t.m);trc.push(t)}
   if(o!==gTmp)gTmp.copy(o);if(dir!==gDir)gDir.copy(dir);t.from=s;
   const h=CB.ray(gTmp,gDir,180,s.root?s:null);   // 총알 막힘: 지형·건물·나무·차량·소품·병사
-  if(AU&&AU.ready){const cat=s.kind==='player'?'prifle':s.kind==='mg'||s.kind==='jeep'||s.kind==='apc'?'mg':s.kind==='sniper'?'sniper':'rifle';AU.play(cat,gTmp);if(cat==='sniper')AU.play('bolt',gTmp,{delay:.7});s.lastShot=performance.now();if(cat==='mg')s.mgTail=true;heat=Math.min(2,heat+.08);
+  if(AU&&AU.ready){const cat=s.kind==='player'||s.team==='P'?'prifle':s.kind==='mg'||s.kind==='jeep'||s.kind==='apc'?'mg':s.kind==='sniper'?'sniper':'rifle';AU.play(cat,gTmp);if(cat==='sniper')AU.play('bolt',gTmp,{delay:.7});s.lastShot=performance.now();if(cat==='mg')s.mgTail=true;heat=Math.min(2,heat+.08);
     const dl=gTmp.distanceTo(auL);if(dl<12&&s.root)AU.play('casing',new THREE.Vector3(s.x,hAt(s.x+OX,s.z+OZ)+.05,s.z),{delay:.3+Math.random()*.25});
     if(s!==P||!solOn){const tt=Math.max(0,Math.min(h?h.t:120,auT.copy(auL).sub(gTmp).dot(gDir)));const cp=gTmp.clone().addScaledVector(gDir,tt);if(tt>6&&cp.distanceTo(auL)<3.5)AU.play('crack',cp,{noOcc:true})}}
   t.m.position.copy(gTmp);t.m.lookAt(gTmp.clone().add(gDir));t.v=gDir.clone().multiplyScalar(TRS);t.hit=h;t.life=h?Math.max(.01,h.t/TRS):180/TRS;t.m.visible=true}
 /* 수류탄: 폭발 피해(반경 3.3 m 안 쓰러짐, 6 m 안 움찔) — 폭발점에서 가슴까지 벽·차량 등에 가리면 피해 없음 */
 const gV=new THREE.Vector3();
-function onBoom(p,k){if(typeof k!=='number')k=1;CB.explode(p);if(AU&&AU.ready){const d=p.distanceTo(auL);AU.play(d<90?'boom':'boomfar',p);if(d<70)AU.play('debris',p,{delay:.35});if(d<14)AU.deafen(Math.min(1,1.15-d/14));heat=Math.min(2,heat+1)}
-  if(VEH)VEH.blast(p,q=>{CB.explode(q);if(AU)AU.play('vehboom',q);shake=Math.max(shake,.4*Math.max(0,1-camera.position.distanceTo(q)/80))});
+function onBoom(p,k){const own=k&&typeof k==='object'?k:null;if(typeof k!=='number')k=1;CB.explode(p);if(AU&&AU.ready){const d=p.distanceTo(auL);AU.play(d<90?'boom':'boomfar',p);if(d<70)AU.play('debris',p,{delay:.35});if(d<14)AU.deafen(Math.min(1,1.15-d/14));heat=Math.min(2,heat+1)}
+  if(VEH&&!(GAME&&GAME.net==='guest'))VEH.blast(p,q=>{CB.explode(q);if(AU)AU.play('vehboom',q);shake=Math.max(shake,.4*Math.max(0,1-camera.position.distanceTo(q)/80))});
   const cd=camera.position.distanceTo(p);shake=Math.max(shake,.55*Math.max(0,1-cd/70));
-  if(GAME){GAME.blast(p,k);return}
+  if(GAME){GAME.blast(p,k,own);return}
   const o=p.clone();o.y+=.3;
   for(const s of [...squad,...crowd]){if(s.off||s.dead)continue;gV.set(s.x,hAt(s.x+OX,s.z+OZ)+(s.crouch?.8:1.1),s.z);const d=gV.distanceTo(o);if(d>6)continue;
     const h=CB.segment(o,gV,s);if(h&&h.mat!=='body'&&h.t<d-.3)continue;   // 엄폐물 뒤 → 피해 없음
@@ -581,7 +593,7 @@ function solStep(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;if(CB)CB
   for(const s of [...squad,...crowd]){if(!(s.gRel>0))continue;s.gRel-=dt;if(s.gRel<=0&&!s.dead&&!s.off){const hp=handPos(s);const gg=GR.spawn(hp,s.gTo,s);if(s!==P&&gg)warnFor(gg);if(AU)AU.play('throw',hp)}}
   SOL.update(dt);GR.update(dt);
   if(gAim&&P&&gTgt&&!P.dead){const f=new THREE.Vector3(P.x,hAt(P.x+OX,P.z+OZ)+1.75,P.z);GR.preview(f,gTgt,P)}else if(GR&&!GAME)GR.preview(null);
-  for(const t of trc){if(t.life<=0)continue;const st=Math.min(dt,t.life);t.life-=dt;t.m.position.addScaledVector(t.v,st);if(t.life<=0){t.m.visible=false;if(t.hit){if(GAME)GAME.lastShooter=t.from;CB.impact(t.hit,t.v);if(VEH&&t.hit.c&&t.hit.c.v&&t.from&&t.from.team==='P')VEH.shot(t.hit.c.v,q=>{CB.explode(q);if(AU)AU.play('vehboom',q);shake=Math.max(shake,.4*Math.max(0,1-camera.position.distanceTo(q)/80))});if(AU)AU.play(IMP[t.hit.mat]||'imp_concrete',t.hit.p);t.hit=null}}}
+  for(const t of trc){if(t.life<=0)continue;const st=Math.min(dt,t.life);t.life-=dt;t.m.position.addScaledVector(t.v,st);if(t.life<=0){t.m.visible=false;if(t.hit){if(GAME)GAME.lastShooter=t.from;CB.impact(t.hit,t.v);if(VEH&&t.hit.c&&t.hit.c.v&&t.from&&t.from.team==='P'&&!t.from.cosm&&!(GAME&&GAME.vehHit&&GAME.vehHit(t.hit.c.v)))VEH.shot(t.hit.c.v,q=>{CB.explode(q);if(AU)AU.play('vehboom',q);shake=Math.max(shake,.4*Math.max(0,1-camera.position.distanceTo(q)/80))});if(AU)AU.play(IMP[t.hit.mat]||'imp_concrete',t.hit.p);t.hit=null}}}
 
   if(follow&&!fly&&P&&!GAME){const tx=P.x,tz=P.z,ty=hAt(P.x+OX,P.z+OZ)+1;const k=Math.min(1,dt*3);const dx=(tx-ctl.target.x)*k,dz=(tz-ctl.target.z)*k;ctl.target.x+=dx;ctl.target.z+=dz;camera.position.x+=dx;camera.position.z+=dz}}
 
@@ -608,10 +620,23 @@ if(new URLSearchParams(location.search).has('debug'))window.__pf={get GAME(){ret
 $('load').remove();requestAnimationFrame(loop);if(new URLSearchParams(location.search).has('play'))setTimeout(startGame,400);
 else if(!VIEWER){ /* 인트로: 캠퍼스 위를 천천히 도는 실시간 장면 + 가운데 게임 시작 */
   document.body.classList.add('intro');const gt=(M.props||[]).find(o=>o.k==='label'&&o.n==='정문')||{x:HQ.cx,z:HQ.cz};
-  const it=document.createElement('div');it.id='intro';it.innerHTML=`<div class="in"><div class="tg">CAMPUS OPERATION</div><h1>PIXEL <b>FRONT</b></h1><div class="sub">캠퍼스 탈환 작전</div><div class="ft">23개 구역 · 정문에서 출발 · 구역별 난이도</div><button id="iStart">게임 시작</button><div class="hint">${isTouch?'왼쪽 화면: 이동 · 오른쪽 막대: 조준·사격':'WASD 이동 · 마우스 조준 · 왼쪽 버튼 사격'}</div></div>`;document.body.appendChild(it);
+  const it=document.createElement('div');it.id='intro';it.innerHTML=`<div class="in"><div class="tg">CAMPUS OPERATION</div><h1>PIXEL <b>FRONT</b></h1><div class="sub">캠퍼스 탈환 작전</div><div class="ft">23개 구역 · 정문에서 출발 · 구역별 난이도</div><button id="iStart">혼자 하기</button><div id="iMP"><button id="iHost">방 만들기</button><button id="iJoin">참가하기</button></div><div id="mpBox"><div class="row">내 이름 <input id="mpName" maxlength="8"></div><div class="row" id="mpJoinRow">방 번호 <input id="mpRid" inputmode="numeric" maxlength="4" placeholder="4자리"><button id="mpGo">접속</button></div><div id="mpSt"></div><div class="pl" id="mpPl"></div><div class="row" id="mpHostRow"><button class="go" id="mpStart">작전 시작</button><span style="font-size:12px;color:#b9c4b9">최대 4명 · 시작 뒤에도 들어올 수 있음</span></div></div><div class="hint">${isTouch?'왼쪽 화면: 이동 · 오른쪽 막대: 조준·사격':'WASD 이동 · 마우스 조준 · 왼쪽 버튼 사격'}</div></div>`;document.body.appendChild(it);
   ctl.enabled=false;setTimeout(()=>{goTo(HQ.cx,HQ.cz,fit(230),.9,-.6,1);ctl.autoRotate=true;ctl.autoRotateSpeed=.35},260);
   $('iStart').onclick=()=>{ctl.autoRotate=false;it.style.opacity=0;it.style.pointerEvents='none';setTimeout(()=>it.remove(),650);document.body.classList.remove('intro');
-    if(AU){AU.setOn(true);AU.unlock()}startGame()} }{const at=new URLSearchParams(location.search).get('at');if(!VIEWER&&!new URLSearchParams(location.search).has('play')){}else if(at){const [x,z,d,pl,az]=at.split(',').map(Number);setTimeout(()=>goTo(x,z,d||60,pl||1.0,az||-1.2,1),250)}else setTimeout(hqView,250)}
+    if(AU){AU.setOn(true);AU.unlock()}startGame()};
+  /* 여럿이 하기 로비 */
+  const box=$('mpBox'),nm=$('mpName');nm.value=(localStorage.getItem('pxf_name')||'대원'+(100+Math.random()*900|0)).slice(0,8);
+  const plDraw=()=>{if(!$('mpPl'))return;$('mpPl').innerHTML=(NETo?NETo.players:[]).map(p=>`<span style="border-color:${SLOTS[p.slot].col};color:${SLOTS[p.slot].col}">${SLOTS[p.slot].name} · ${p.name.replace(/[<>&]/g,'')}${p.slot===NETo.me?' (나)':''}</span>`).join('')};
+  const mpOpen=host=>{if(NETo)return;box.style.display='block';$('iMP').style.display='none';$('iStart').style.display='none';$('mpJoinRow').style.display=host?'none':'flex';$('mpHostRow').style.display='none';
+    NETo=makeNet();NETo.onStatus=t=>{const e=$('mpSt');if(e)e.innerHTML=t;else if(GAME&&GAME.msg)GAME.msg(t,3000,'#ffe08a')};NETo.onRoster=plDraw;NETo.onLost=t=>netLost(t);
+    NETo.onMsg=(sl,m)=>{if(GAME&&GAME.netMsg)GAME.netMsg(sl,m);else if(m.t==='end')netLost('방장이 방을 닫았습니다')};NETo.onJoin=(sl,n)=>{if(GAME)GAME.addPlayer(sl,n)};NETo.onLeave=sl=>{if(GAME)GAME.dropPlayer(sl)};
+    NETo.onStart=()=>go();
+    if(host){const n=nm.value.trim()||'방장';localStorage.setItem('pxf_name',n);NETo.hostStart(n).then(ok=>{if(ok){$('mpHostRow').style.display='flex';plDraw()}})}};
+  const go=()=>{if(GAME)return;ctl.autoRotate=false;it.style.opacity=0;it.style.pointerEvents='none';setTimeout(()=>it.remove(),650);document.body.classList.remove('intro');if(AU){AU.setOn(true);AU.unlock()}startGame()};
+  $('iHost').onclick=()=>mpOpen(true);$('iJoin').onclick=()=>mpOpen(false);
+  $('mpGo').onclick=()=>{const r=($('mpRid').value||'').replace(/\D/g,'');if(r.length!==4){$('mpSt').textContent='방 번호 4자리를 넣어 주세요';return}const n=nm.value.trim()||'대원';localStorage.setItem('pxf_name',n);$('mpGo').disabled=true;NETo.join(r,n).then(ok=>{if(!ok)$('mpGo').disabled=false})};
+  $('mpStart').onclick=()=>{NETo.startGame();go()};
+  {const r=new URLSearchParams(location.search).get('room');if(r&&/^\d{4}$/.test(r)){mpOpen(false);$('mpRid').value=r}} }{const at=new URLSearchParams(location.search).get('at');if(!VIEWER&&!new URLSearchParams(location.search).has('play')){}else if(at){const [x,z,d,pl,az]=at.split(',').map(Number);setTimeout(()=>goTo(x,z,d||60,pl||1.0,az||-1.2,1),250)}else setTimeout(hqView,250)}
 }
 </script>
 </body>

@@ -6,6 +6,9 @@
 export function Soldiers(THREE, scene, groundY) {
   const KIT = {
     player: { uni: 0x4f6b3a, dark: 0x3c5230, helm: 0x44582f, band: 0xffd23a, patch: 0xffd23a, skin: 0xd9ab84, gait: 0xa8936c, nvg: 1, mask: null, arm: null, gun: 0x1c1c1e },
+    p1: { uni: 0x2d5f9e, dark: 0x22487a, helm: 0x2a4f80, band: 0x3fc0ff, patch: 0x3fc0ff, skin: 0xd9ab84, gait: 0x6c7f9a, nvg: 1, mask: null, arm: null, gun: 0x1c1c1e },
+    p2: { uni: 0x60417e, dark: 0x4a3162, helm: 0x50366a, band: 0xd27aff, patch: 0xd27aff, skin: 0xd9ab84, gait: 0x8a7a9a, nvg: 1, mask: null, arm: null, gun: 0x1c1c1e },
+    p3: { uni: 0x8a5a2a, dark: 0x6a4420, helm: 0x744c24, band: 0xff8a3c, patch: 0xff8a3c, skin: 0xd9ab84, gait: 0xa8936c, nvg: 1, mask: null, arm: null, gun: 0x1c1c1e },
     rifle: { uni: 0x4d5a66, dark: 0x3a444e, helm: 0x1c1f24, band: null, patch: null, skin: 0xc89f7c, gait: 0x2a2a2e, mask: 0x2a2a2e, arm: 0xe0262a, gun: 0x161618 },
     mg: { uni: 0x4a5560, dark: 0x343c44, helm: 0x1c1f24, band: null, patch: null, skin: 0xc89f7c, gait: 0x2a2a2e, mask: 0x2a2a2e, arm: 0xe0262a, gun: 0x161618, big: 1 },
     sniper: { uni: 0x565c4a, dark: 0x41473a, helm: null, boonie: 0x4b5240, skin: 0xc89f7c, gait: 0x3a3f33, mask: null, arm: 0xe0262a, gun: 0x1a1a1c, snp: 1 },

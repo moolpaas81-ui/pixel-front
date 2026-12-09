@@ -194,7 +194,7 @@ export function Vehicles(THREE, scene, hAt, OX, OZ, plan) {
       const far = !!(cam && Math.hypot(v.x - OX - cam.x, v.z - OZ - cam.z) > 700);
       const turn = (want) => { let d = Math.atan2(Math.sin(want - v.tur.rotation.y), Math.cos(want - v.tur.rotation.y)); v.tur.rotation.y += Math.max(-1.6 * dt, Math.min(1.6 * dt, d)) };
       if (v.off) { } else if (!v.dead) {
-        if (v.kind === 'jeep') { if (v.hold) v.spd = Math.max(0, v.spd - 5 * dt); else drive(v, dt); v.spin += v.spd * v.dir * dt / J.r; turn(v.aimYaw != null ? v.aimYaw : Math.sin(tAll * .35 + v.ph) * .9) }
+        if (v.kind === 'jeep') { if (v.net) { } else if (v.hold) v.spd = Math.max(0, v.spd - 5 * dt); else drive(v, dt); v.spin += v.spd * v.dir * dt / J.r; turn(v.aimYaw != null ? v.aimYaw : Math.sin(tAll * .35 + v.ph) * .9) }
         else turn(v.aimYaw != null ? v.aimYaw : Math.sin(tAll * .18 + v.ph) * 1.1 + Math.sin(tAll * .05 + v.ph2) * .6)
         if (FX && !far && v.dmg >= .5) { v.sm = (v.sm || 0) - dt; if (v.sm <= 0) { v.sm = .35; tmpP.set(v.x - OX, v.col.y1 + .1, v.z - OZ); FX.smoke(tmpP, false) } }   // 손상 연기
       } else if (FX && v.smokeT > 0) { v.smokeT -= dt; v.sm = (v.sm || 0) - dt; if (v.sm <= 0 && !far) { v.sm = v.smokeT > 18 ? .12 : .25; tmpP.set(v.x - OX, v.col.y1 + .2, v.z - OZ); FX.smoke(tmpP, v.smokeT > 18) } }
