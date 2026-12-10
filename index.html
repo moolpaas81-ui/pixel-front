@@ -136,10 +136,10 @@ let q=isTouch?1:2;if(VIEWER){q=isTouch?1:2;try{const s=localStorage.getItem('pfk
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const maxTex=renderer.capabilities.maxTextureSize;
-const scene=new THREE.Scene();const SKY=new THREE.Color(0xc3ccd0);scene.background=SKY;scene.fog=new THREE.Fog(SKY,400,1600);
+const scene=new THREE.Scene();const SKY=new THREE.Color(0xd4dde6);scene.background=SKY;scene.fog=new THREE.Fog(SKY,600,2200);
 const camera=new THREE.PerspectiveCamera(42,1,1,4000);
-scene.add(new THREE.HemisphereLight(0xeef2f5,0x5a5448,1.05));
-const sun=new THREE.DirectionalLight(0xfff0dc,2.3);sun.castShadow=true;sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;scene.add(sun,sun.target);
+scene.add(new THREE.HemisphereLight(0xf4f7fa,0x6a6250,1.25));
+const sun=new THREE.DirectionalLight(0xfff4e0,2.6);sun.castShadow=true;sun.shadow.bias=-.0005;sun.shadow.normalBias=.05;scene.add(sun,sun.target);
 const SUNDIR=new THREE.Vector3(-.55,1,.35).normalize();
 
 /* ---------- 바닥 그림 ---------- */
@@ -454,8 +454,7 @@ const IMP={concrete:'imp_concrete',ground:'imp_ground',metal:'imp_metal',wood:'i
 const auL=new THREE.Vector3(),auT=new THREE.Vector3();let heat=0,ambH=null,auPrev=0;
 function auStep(now){if(!AU||!AU.ready)return;const dt=Math.min(.1,(now-(auPrev||now))/1000);auPrev=now;
   if(solOn&&P&&!P.off)auL.set(P.x,hAt(P.x+OX,P.z+OZ)+1.6,P.z);else auL.copy(ctl.target).y+=1.6;AU.setListener(auL,camera);
-  if(!ambH)ambH={c:AU.loop('amb_city',null,{gain:.5,fade:3}),x:AU.loop('amb_war',null,{gain:.4,fade:3})};
-  heat=Math.max(0,heat-dt*.25);const hk=Math.min(1,heat);ambH.x.setGain(.4+.5*hk,1.5);
+  heat=Math.max(0,heat-dt*.25); // 주변 음향 루프(도시·전쟁) 제거: 교전·발소리만 재생
   // 차량: 가까운 6대만 엔진 소리
   if(VEH){const L=VEH.list.filter(v=>v.g.visible&&!v.off);for(const v of L)v.dd=Math.hypot(v.x-OX-auL.x,v.z-OZ-auL.z);L.sort((a,b)=>a.dd-b.dd);const near=new Set(L.slice(0,6).filter(v=>v.dd<170));
     for(const v of VEH.list){const want=near.has(v);auT.set(v.x-OX,v.g.position.y+1,v.z-OZ);
@@ -664,7 +663,7 @@ function loop(now){requestAnimationFrame(loop);
   ctl.update();
   const minY=hAt(camera.position.x+OX,camera.position.z+OZ)+4;if(camera.position.y<minY)camera.position.y=minY;
   const dist=camera.position.distanceTo(t);
-  scene.fog.near=dist*1.4+60;scene.fog.far=dist*4+500;
+  scene.fog.near=dist*1.1+90;scene.fog.far=dist*3.2+700;
   const sr=Math.min(320,Math.max(60,dist*.9));const sc=sun.shadow.camera;sc.left=sc.bottom=-sr;sc.right=sc.top=sr;sc.near=1;sc.far=900;sc.updateProjectionMatrix();
   sun.target.position.copy(t);sun.position.copy(t).addScaledVector(SUNDIR,400);
   {const d=Math.min(.05,(now-(vT||now))/1000);vT=now;if(VEH)VEH.update(d,ctl.target)}

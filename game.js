@@ -139,7 +139,7 @@ export function Game(C) {
   function spawnUnit(zz, e, mode, pos) {
     if (e.dead || e.unit) return; const s = SOL.make(e.k, (pos ? pos[0] : e.x) - OX, (pos ? pos[1] : e.z) - OZ); e.unit = s; s.team = 'E'; s.Z = zz; s.ent = e; s.face = e.f || 0;
     if (e.roof != null) s.yFix = roofY(e.roof);
-    s.hp = (e.k === 'cmd' ? BOSS_HP : 100) * mul(zz).hp; s.onShot = onShot; s.mag = e.k === 'mg' ? 60 : e.k === 'sniper' ? 5 : 30;   // 구역 보스 = 지휘관. 체력 680 = 근거리(30 m 이하) 소총 34피해 기준 20발
+    s.hp = (e.k === 'cmd' ? BOSS_HP : 100) * mul(zz).hp; s.onShot = onShot; s.mag = e.k === 'mg' ? 60 : e.k === 'sniper' ? 5 : 30; s.reloadDur = e.k === 'mg' ? 1.8 : 1.2;   // 구역 보스 = 지휘관. 체력 680 = 근거리(30 m 이하) 소총 34피해 기준 20발
     s.onHit = (x, d) => { const sh = G.lastShooter; if (!sh || sh.team !== 'P' || sh.cosm) return; dmgU(x, d, sh, sh === P && offScr(x)) };
     s.ai = { st: e.roof != null ? 'roof' : e.patrol ? 'patrol' : 'idle', aw: 0, think: Math.random() * .4, seeT: -99, lk: null, cd: R(.5, 1.5), hold: 0, pi: 0, wait: 0, cov: null, nadeCd: R(3, 8), lostT: 0, stuck: 0, mv: null, roof: e.roof != null };
     if (mode) { s.ai.st = mode; s.ai.lk = zz.lk ? { ...zz.lk } : { x: zz.lab[0] - OX, z: zz.lab[1] - OZ } }
@@ -231,9 +231,9 @@ export function Game(C) {
     if (fighting && seen && !T.dead && (inS || s.kind === 'sniper')) {   // 저격수만 화면 밖에서도 사격(대신 명중률 낮음)
  s.aim = s.reloadT <= 0; const want = Math.atan2(T.x - s.x, T.z - s.z); s.face += angDiff(want, s.face) * Math.min(1, dt * 7);
       if (s.kind === 'sniper') { A.hold += dt; if (A.hold > (s.Z.diff === 'hard' ? 1.0 : 1.3) && A.cd <= 0 && s.burst <= 0) { fireAt(s, 1); A.cd = R(3.2, 4.5) * mul(s.Z).react; A.hold = 0 } }
-      else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7 && firing() >= (s.Z.diff === 'hard' ? 5 : 3)) A.cd = R(.3, .8);
-      else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7) { const n = s.kind === 'mg' ? (6 + Math.random() * 5 | 0) : (2 + Math.random() * 3 | 0); fireAt(s, n);
-        A.cd = (s.kind === 'mg' ? R(2.2, 3.4) : R(1.6, 3.0)) * mul(s.Z).react } }
+      else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7 && firing() >= (s.ent && s.ent.k === 'cmd' ? 99 : s.Z.diff === 'hard' ? 5 : 3)) A.cd = R(.3, .8);
+      else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7) { const n = s.kind === 'mg' ? (6 + Math.random() * 5 | 0) : (3 + Math.random() * 3 | 0); fireAt(s, n);
+        A.cd = (s.kind === 'mg' ? R(1.4, 2.4) : R(.9, 1.8)) * mul(s.Z).react } }
     else { A.hold = Math.max(0, A.hold - dt * 2); if (!fighting) s.aim = A.st === 'alert' || A.st === 'combat' }
     if (s.mag <= 0 && s.reloadT <= 0) { SOL.reload(s); s.mag = s.kind === 'mg' ? 60 : s.kind === 'sniper' ? 5 : 30 }
     // 이동
@@ -434,16 +434,19 @@ export function Game(C) {
     if (!bossEl) { bossEl = document.createElement('div'); bossEl.style.cssText = 'position:fixed;left:50%;top:92px;transform:translateX(-50%);width:min(70vw,380px);padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.6);border:1px solid #ffd23c;color:#ffd23c;font:bold 13px sans-serif;text-align:center;pointer-events:none;z-index:5;display:none';
       bossEl.innerHTML = '<b></b><div style="height:8px;background:#333;border-radius:4px;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;background:#ffd23c"></i></div>'; document.body.appendChild(bossEl) }
     if (near) { bossEl.style.display = 'block'; bossEl.firstChild.textContent = near.ent.final ? '최종 보스' : `${near.Z.n}구역 지휘관(보스)`; bossEl.lastChild.firstChild.style.width = Math.max(0, Math.min(100, near.hp / (near.ent.final ? FINAL_HP : BOSS_HP * mul(near.Z).hp) * 100)).toFixed(1) + '%' } else bossEl.style.display = 'none' }
+  const focusZ = () => curZ || Z.reduce((best, zz) => { const d = Math.hypot((zz.bb[0] + zz.bb[2]) / 2 - (P.x + OX), (zz.bb[1] + zz.bb[3]) / 2 - (P.z + OZ)); return !best || d < best.d ? { zz, d } : best }, null).zz;
   function drawMap() { bossFrame(); const g = map.getContext('2d'); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, MS, MS); const rn = recN(), bl = (performance.now() / 300 | 0) % 2, now = performance.now();
+    const fz = focusZ(), fzS = Math.max(fz.bb[2] - fz.bb[0], fz.bb[3] - fz.bb[1]);
+    const inRange = zz => mapFull || zz === fz || Math.hypot((zz.bb[0] + zz.bb[2] - fz.bb[0] - fz.bb[2]) / 2, (zz.bb[1] + zz.bb[3] - fz.bb[1] - fz.bb[3]) / 2) <= fzS * 1.6 + 40;   // 미니맵: 현재 구역과 가까운 구역만
     if (mapFull) { mK = MS / (Math.max(mx1 - mx0, mz1 - mz0) + 60); mRot = 0; mCx = (mx0 + mx1) / 2; mCz = (mz0 + mz1) / 2 }
-    else { mK = MS / 300; const f = V3(0, 0, 0); camera.getWorldDirection(f); mRot = -Math.atan2(f.x, -f.z); mCx = P.x + OX; mCz = P.z + OZ }
+    else { mK = MS / (fzS * 1.2 + 40); const f = V3(0, 0, 0); camera.getWorldDirection(f); mRot = -Math.atan2(f.x, -f.z); mCx = (fz.bb[0] + fz.bb[2]) / 2; mCz = (fz.bb[1] + fz.bb[3]) / 2 }   // 현재 구역 중심
     g.save(); g.beginPath(); g.roundRect ? g.roundRect(0, 0, MS, MS, 8) : g.rect(0, 0, MS, MS); g.clip();
     g.save(); g.translate(MS / 2, MS / 2); g.rotate(mRot); g.scale(mK, mK); g.translate(-mCx, -mCz); g.globalAlpha = mapFull ? 1 : .42; g.drawImage(BG, 0, 0, MW, MW);
-    for (const zz of Z) { const col = zz.st === 'captured' ? '#3cc85a' : zz.diff === 'hard' ? '#e63c32' : null; if (!col) continue; g.fillStyle = col;
+    for (const zz of Z) { const col = zz.st === 'captured' ? '#3cc85a' : zz.diff === 'hard' ? '#e63c32' : null; if (!col || !inRange(zz)) continue; g.fillStyle = col;
       for (const i of zz.bl) { const bd = M.blds[i]; g.beginPath(); bd.p.forEach(([x, z], k) => k ? g.lineTo(x, z) : g.moveTo(x, z)); g.closePath(); g.fill() } }
     g.globalAlpha = 1; g.restore();
     g.font = `bold ${mapFull ? (mob ? 8 : 10) : 12}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (const zz of Z) { const [a, b] = mp(zz.lp[0], zz.lp[1]); if (a < -10 || b < -10 || a > MS + 10 || b > MS + 10) continue; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(zz.n, a, b); g.fillStyle = zz.n === rn ? '#8a5a00' : '#222'; g.fillText(zz.n, a, b) }
+    for (const zz of Z) { if (!inRange(zz)) continue; const [a, b] = mp(zz.lp[0], zz.lp[1]); if (a < -10 || b < -10 || a > MS + 10 || b > MS + 10) continue; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(zz.n, a, b); g.fillStyle = zz.n === rn ? '#8a5a00' : '#222'; g.fillText(zz.n, a, b) }
     for (const s of SOL.list) if (s.team === 'E' && !s.dead && !s.off && now - s.ai.seeT < 4000) { const [a, b] = mp(s.x + OX, s.z + OZ); g.fillStyle = '#e02020'; g.beginPath(); g.arc(a, b, 2.6, 0, 7); g.fill() }
     for (const zz of Z) { if (!zz.stg || zz.st === 'captured') continue; const [a, b] = mp(zz.stg[0], zz.stg[1]); if (a < -8 || b < -8 || a > MS + 8 || b > MS + 8) continue;
       const go = zz.resOut && SOL.list.some(u => u.ai && u.ai.res && !u.dead && u.Z === zz && u.ai.st === 'advance'); g.fillStyle = go ? (bl ? '#ff8a1a' : '#ffd0a0') : 'rgba(70,60,50,.85)'; g.strokeStyle = '#fff'; g.lineWidth = 1;
@@ -518,7 +521,7 @@ export function Game(C) {
         // 확보 판정
         const all = [...zz.S.normal, ...zz.S.hard], alive = all.filter(e => !e.dead).length, cmd = zz.S.normal.find(e => e.k === 'cmd');
         if (alive === 0 || inside && (!cmd || cmd.dead) && alive <= Math.ceil(all.length * .2)) capture(zz) }
-      const cz = Z.find(zz => inPoly(px, pz, zz.poly)); if (cz !== curZ) { curZ = cz; if (cz) { const D = mul(cz), [k, left] = zCnt(cz); msg(cz.st === 'captured' ? `${cz.n}구역에 진입했습니다 <span style="font-size:17px;color:#7dffa0">(확보됨)</span>` : `${cz.n}구역(<span style="color:${D.col}">${D.name}</span>)에 진입했습니다<br><span style="font-size:18px">처치 ${k}명 · 남은 적 ${left}명</span>`, 3000, '#fff') } } }
+      const cz = Z.find(zz => inPoly(px, pz, zz.poly)); if (cz !== curZ) { curZ = cz; if (cz) { const D = mul(cz), [k, left] = zCnt(cz); msg(cz.st === 'captured' ? `${cz.n}구역에 진입했습니다 <span style="font-size:17px;color:#7dffa0">(확보됨)</span>` : `${cz.n}구역에 진입했습니다<br><span style="font-size:18px">처치 ${k}명 · 남은 적 ${left}명</span>`, 3000, '#fff') } } }
     // 적
     // 최종보스: 구역 보스 23명 모두 처치 시 1회 등장(방장·솔로). 격파 시 작전 완료
     if (!GUEST && !FB.spawned && Z.every(zz => [...zz.S.normal, ...zz.S.hard].some(e => e.k === 'cmd' && e.dead))) spawnFinal();
@@ -528,6 +531,8 @@ export function Game(C) {
       for (const v of VEH.list) if (v.dead && !v.counted) { v.counted = true; G.kills++ } }   // 총·수류탄 격파 모두 처치 수
     for (const q of PL) if (q !== P) { remStep(q, dt, now); if (HOST && !q.dead && now - (q.lastDmg || 0) > 4000 && q.hp < 100) q.hp = Math.min(100, q.hp + 12 * dt) }
     P.firing = !P.dead && (P.burst > 0 || now - (P.lastShot || -1e9) < 160);
+    if (!P.pRing) { P.pRing = new THREE.Mesh(new THREE.CircleGeometry(.75, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .35, depthWrite: false, fog: false })); scene.add(P.pRing) }   // 플레이어 발밑 표시(식별용)
+    P.pRing.visible = !P.dead; P.pRing.position.set(P.x, gH(P.x, P.z) + .08, P.z);
     if (NET) { G.netT = (G.netT || 0) - dt; if (G.netT <= 0) { G.netT = HOST ? (NET.relayAny ? .2 : .083) : .05; if (HOST) sendSnap(now); else sendInput() } }
     tags();
     vbar(); edges();
