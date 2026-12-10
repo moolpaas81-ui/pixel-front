@@ -436,13 +436,14 @@ export function Game(C) {
   const focusZ = () => curZ || Z.reduce((best, zz) => { const d = Math.hypot((zz.bb[0] + zz.bb[2]) / 2 - (P.x + OX), (zz.bb[1] + zz.bb[3]) / 2 - (P.z + OZ)); return !best || d < best.d ? { zz, d } : best }, null).zz;
   function drawMap() { bossFrame(); const g = map.getContext('2d'); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, MS, MS); const rn = recN(), bl = (performance.now() / 300 | 0) % 2, now = performance.now();
     const fz = focusZ(), fzS = Math.max(fz.bb[2] - fz.bb[0], fz.bb[3] - fz.bb[1]);
-    const inRange = zz => mapFull || zz === fz || Math.hypot((zz.bb[0] + zz.bb[2] - fz.bb[0] - fz.bb[2]) / 2, (zz.bb[1] + zz.bb[3] - fz.bb[1] - fz.bb[3]) / 2) <= fzS * 1.6 + 40;   // 미니맵: 현재 구역과 가까운 구역만
+    const inRange = zz => mapFull || zz === fz ;   // 미니맵: 현재 구역만
     if (mapFull) { mK = MS / (Math.max(mx1 - mx0, mz1 - mz0) + 60); mRot = 0; mCx = (mx0 + mx1) / 2; mCz = (mz0 + mz1) / 2 }
-    else { mK = MS / (fzS * 1.2 + 40); const f = V3(0, 0, 0); camera.getWorldDirection(f); mRot = -Math.atan2(f.x, -f.z); mCx = (fz.bb[0] + fz.bb[2]) / 2; mCz = (fz.bb[1] + fz.bb[3]) / 2 }   // 현재 구역 중심
+    else { mK = MS / (fzS * 1.1 + 30); const f = V3(0, 0, 0); camera.getWorldDirection(f); mRot = -Math.atan2(f.x, -f.z); mCx = (fz.bb[0] + fz.bb[2]) / 2; mCz = (fz.bb[1] + fz.bb[3]) / 2 }   // 현재 구역 중심
     g.save(); g.beginPath(); g.roundRect ? g.roundRect(0, 0, MS, MS, 8) : g.rect(0, 0, MS, MS); g.clip();
     g.save(); g.translate(MS / 2, MS / 2); g.rotate(mRot); g.scale(mK, mK); g.translate(-mCx, -mCz); g.globalAlpha = mapFull ? 1 : .42; g.drawImage(BG, 0, 0, MW, MW);
     for (const zz of Z) { const col = zz.st === 'captured' ? '#3cc85a' : zz.diff === 'hard' ? '#e63c32' : null; if (!col || !inRange(zz)) continue; g.fillStyle = col;
       for (const i of zz.bl) { const bd = M.blds[i]; g.beginPath(); bd.p.forEach(([x, z], k) => k ? g.lineTo(x, z) : g.moveTo(x, z)); g.closePath(); g.fill() } }
+    if (!mapFull) { g.fillStyle = 'rgba(255,210,60,.45)'; for (const i of fz.bl) { const bd = M.blds[i]; g.beginPath(); bd.p.forEach(([x, z], k) => k ? g.lineTo(x, z) : g.moveTo(x, z)); g.closePath(); g.fill() } }   // 현재 구역 강조
     g.globalAlpha = 1; g.restore();
     g.font = `bold ${mapFull ? (mob ? 8 : 10) : 12}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     for (const zz of Z) { if (!inRange(zz)) continue; const [a, b] = mp(zz.lp[0], zz.lp[1]); if (a < -10 || b < -10 || a > MS + 10 || b > MS + 10) continue; g.lineWidth = 3; g.strokeStyle = 'rgba(255,255,255,.85)'; g.strokeText(zz.n, a, b); g.fillStyle = zz.n === rn ? '#8a5a00' : '#222'; g.fillText(zz.n, a, b) }
@@ -530,8 +531,8 @@ export function Game(C) {
       for (const v of VEH.list) if (v.dead && !v.counted) { v.counted = true; G.kills++ } }   // 총·수류탄 격파 모두 처치 수
     for (const q of PL) if (q !== P) { remStep(q, dt, now); if (HOST && !q.dead && now - (q.lastDmg || 0) > 4000 && q.hp < 100) q.hp = Math.min(100, q.hp + 12 * dt) }
     P.firing = !P.dead && (P.burst > 0 || now - (P.lastShot || -1e9) < 160);
-    if (!P.pRing) { P.pRing = new THREE.Mesh(new THREE.CircleGeometry(.75, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .35, depthWrite: false, fog: false })); scene.add(P.pRing) }   // 플레이어 발밑 표시(식별용)
-    P.pRing.visible = !P.dead; P.pRing.position.set(P.x, gH(P.x, P.z) + .08, P.z);
+    if (!P.pRing) { P.pRing = new THREE.Mesh(new THREE.CircleGeometry(.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .6, depthWrite: false, fog: false, depthTest: false })); P.pRing.renderOrder = 5; scene.add(P.pRing) }   // 플레이어 발밑 표시(식별용)
+    P.pRing.visible = !P.dead; P.pRing.position.set(P.x, gH(P.x, P.z) + .12, P.z);
     if (NET) { G.netT = (G.netT || 0) - dt; if (G.netT <= 0) { G.netT = HOST ? (NET.relayAny ? .2 : .083) : .05; if (HOST) sendSnap(now); else sendInput() } }
     tags();
     vbar(); edges();
