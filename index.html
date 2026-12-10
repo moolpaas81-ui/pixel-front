@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>픽셀 프론트</title>
+<title>픽셀 프론트 맵 확인 · 강원대</title>
+<script>/* 오류를 화면에 표시(휴대폰에서 원인 확인용) */
+(function(){function show(t){var e=document.getElementById('errBox');if(!e){e=document.createElement('div');e.id='errBox';e.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99;background:rgba(150,20,20,.92);color:#fff;font:13px sans-serif;padding:8px 10px;border-radius:8px;white-space:pre-wrap;pointer-events:none';(document.body||document.documentElement).appendChild(e)}e.textContent=(e.textContent?e.textContent+String.fromCharCode(10):'')+t}
+addEventListener('error',function(ev){if(ev.target&&ev.target!==window&&!ev.message){show('파일을 불러오지 못함: '+(ev.target.src||ev.target.href||''));return}show('오류: '+(ev.message||ev.error)+(ev.filename?' ('+ev.filename.split('/').pop()+':'+ev.lineno+')':''))},true);
+addEventListener('unhandledrejection',function(ev){show('오류: '+((ev.reason&&ev.reason.message)||ev.reason))});
+document.addEventListener('webglcontextlost',function(ev){ev.preventDefault();show('그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 앱·탭을 닫고 새로고침해 주세요.')},true)})();</script>
+
 <meta name="claude:search" content="A 3D map viewer of a university campus built for a mobile stealth game: terrain from contour lines, extruded buildings, painted roads and instanced trees. Drag to orbit, pinch to zoom, tap a building to see its name, floors and ground height. Works like a game level preview or a low-poly city model.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
@@ -107,7 +113,7 @@ const lp=$('lp');
 /* ---------- 데이터 ---------- */
 let M;
 try{
-  const r=await fetch('map_campus.json');const rd=r.body.getReader();const parts=[];let got=0;
+  const r=await fetch('map_kangwon.json');const rd=r.body.getReader();const parts=[];let got=0;
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;lp.textContent=`맵 데이터 ${Math.round(got/1024)} KB 받음`}
   const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length}
   M=JSON.parse(new TextDecoder().decode(buf));
@@ -124,7 +130,7 @@ const isTouch=matchMedia('(pointer:coarse)').matches;
 /* ---------- 화질 ---------- */
 const QL=[{n:'저',pr:1,sm:1024,tile:1024,pool:6,base:2048},{n:'중',pr:Math.min(devicePixelRatio||1,1.5),sm:2048,tile:1024,pool:12,base:4096},{n:'고',pr:Math.min(devicePixelRatio||1,2),sm:2048,tile:2048,pool:9,base:4096}];
 const VIEWER=new URLSearchParams(location.search).has('viewer');   // ?viewer = 예전 맵 확인 화면(설정 버튼 보임)
-let q=2;if(VIEWER){q=isTouch?1:2;try{const s=localStorage.getItem('pfk_q');if(s!==null)q=+s}catch(_){}}   // 게임: 항상 고화질
+let q=isTouch?1:2;if(VIEWER){q=isTouch?1:2;try{const s=localStorage.getItem('pfk_q');if(s!==null)q=+s}catch(_){}}   // 게임: 항상 고화질
 
 /* ---------- 렌더러 ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance'});
@@ -187,7 +193,7 @@ function paint(g,px,x0,z0,sz,detail){
 }
 
 /* ---------- 지형 ---------- */
-const NCH=12,CH=W/NCH,SEG=Math.round(CH/RES),aniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const NCH=Math.max(1,Math.round(W/124)),CH=W/NCH,SEG=Math.round(CH/RES),aniso=Math.min(8,renderer.capabilities.getMaxAnisotropy());
 const bcv=document.createElement('canvas');let baseTex,baseMat;
 function makeBase(){const px=Math.min(QL[q].base,maxTex);bcv.width=bcv.height=px;paint(bcv.getContext('2d'),px,0,0,W,false);
   if(!baseTex){baseTex=new THREE.CanvasTexture(bcv);baseTex.colorSpace=THREE.SRGBColorSpace;baseTex.anisotropy=aniso;baseMat=new THREE.MeshLambertMaterial({map:baseTex})}else{baseTex.dispose();baseTex.needsUpdate=true}}
@@ -227,12 +233,12 @@ function updateTiles(){
 const NB=M.blds.length;
 const bMat=new THREE.MeshLambertMaterial({vertexColors:true});
 /* 건물별 흐림(가리는 건물 투명화): 0~1, 점무늬 방식 */
-const FADE_N=1024,fadeD=new Uint8Array(FADE_N*4),fadeT=new THREE.DataTexture(fadeD,FADE_N,1);fadeT.needsUpdate=true;const FADE={value:fadeT},fadeCur=new Float32Array(FADE_N),fadeTg=new Float32Array(FADE_N);
+const FADE_R=Math.max(1,Math.ceil(M.blds.length/1024)),FADE_N=1024*FADE_R,fadeD=new Uint8Array(FADE_N*4),fadeT=new THREE.DataTexture(fadeD,1024,FADE_R);   /* 건물 수가 1024를 넘으면 줄을 늘림 */fadeT.needsUpdate=true;const FADE={value:fadeT},fadeCur=new Float32Array(FADE_N),fadeTg=new Float32Array(FADE_N);
 bMat.onBeforeCompile=s=>{s.uniforms.uFade=FADE;
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute float gb;attribute float bid;varying float vBid;varying float vGb;varying vec3 vW;varying vec3 vNw;')
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvBid=bid;vGb=gb;vW=(modelMatrix*vec4(transformed,1.)).xyz;vNw=normalize(mat3(modelMatrix)*normal);');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uFade;varying float vBid;varying float vGb;varying vec3 vW;varying vec3 vNw;')
-    .replace('void main() {','void main() {\nfloat fa=texture2D(uFade,vec2((vBid+.5)/1024.,.5)).r;if(fa>.004){float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(ig<fa)discard;}')
+    .replace('void main() {','void main() {\nfloat fa=texture2D(uFade,vec2((mod(vBid,1024.)+.5)/1024.,(floor(vBid/1024.)+.5)/'+FADE_R.toFixed(1)+')).r;if(fa>.004){float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));if(ig<fa)discard;}')
     .replace('#include <color_fragment>',`#include <color_fragment>
     float ry=vW.y-vGb;
     if(abs(vNw.y)<.5){float h=vW.x*vNw.z-vW.z*vNw.x;float fy=fract(ry/3.3);float fx=fract(h/2.8);
@@ -251,7 +257,7 @@ const PR={campus:[['#5f9e6c',50],['#a9adab',35],['#6c7377',15]],dorm:[['#5f9e6c'
 const KIND={university:'campus',college:'campus',school:'campus',kindergarten:'campus',dormitory:'dorm',apartments:'apt',house:'house',residential:'house',
   hospital:'hosp',greenhouse:'green',church:'brick',roof:'com',commercial:'com',public:'campus',industrial:'com',workshop:'com',yes:'com'};
 const pick=(L,r)=>{let t=0;for(const [c,w] of L){t+=w;if(r*100<t)return c}return L[L.length-1][0]};
-function pal(b,i){if(b.sty)return [C(b.sty.w),C(b.sty.r||'#a9adab')];if(b.lib)return [C('#e8e9e7'),C('#aeb1af')];let k=KIND[b.t]||'com';if(b.t==='yes'&&/^\d{3}$/.test(b.n))k='apt';if(b.t==='yes'&&/관|대학|도서관|센터|연구/.test(b.n))k='campus';
+function pal(b,i){if(b.sty)return [C(b.sty.w),C(b.sty.r||'#a9adab')];if(b.n==='중앙도서관')return [C('#e8e9e7'),C('#aeb1af')];let k=KIND[b.t]||'com';if(b.t==='yes'&&/^\d{3}$/.test(b.n))k='apt';if(b.t==='yes'&&/관|대학|도서관|센터|연구/.test(b.n))k='campus';
   const r1=((i*2654435761)>>>0)/4294967296,r2=((i*40503+17)*2246822519>>>0)/4294967296;return [C(pick(PW[k],r1)),C(pick(PR[k],r2))]}
 const groups=Array.from({length:16},()=>[]);const bMeshes=[];const tc=new THREE.Color();
 M.blds.forEach((b,i)=>{
@@ -272,7 +278,7 @@ M.blds.forEach((b,i)=>{
   b.cx=cx;b.cz=cz;b.top=top+(S&&S.rf?2.6:0);
 });
 for(const gs of groups){if(!gs.length)continue;const g=mergeGeometries(gs);g.computeBoundingSphere();const m=new THREE.Mesh(g,bMat);m.castShadow=m.receiveShadow=true;scene.add(m);bMeshes.push(m)}
-const HQ=M.blds.find(b=>b.hq)||M.blds[0];
+const HQ=(M.blds.find(b=>b.hq)||M.blds.find(b=>b.n==='강원대학교 대학본부'))||M.blds[0];
 {/* 대학본부 표식 */const g=new THREE.CylinderGeometry(1.2,1.2,60,12,1,true);const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xff6a3d,transparent:true,opacity:.45,depthWrite:false}));
   m.position.set(HQ.cx-OX,HQ.top+30,HQ.cz-OZ);scene.add(m)}
 
@@ -308,7 +314,7 @@ try{PLAN=await (await fetch('enemy_plan.json')).json();
     const I=new THREE.InstancedMesh(pin,mat,byK[key].length);byK[key].forEach(([x,z,y],i)=>{mm.makeTranslation(x-OX,y+.3,z-OZ);I.setMatrixAt(i,mm)});enemyG.add(I)}
 }catch(e){console.warn('적 배치 파일 없음',e)}
 
-/* ---------- 현장 소품: 광장(동상·소나무·회양목·가로등·벤치) + 중앙도서관 대계단·현관 ---------- */
+/* ---------- 현장 소품: 미래광장(동상·소나무·회양목·가로등·벤치) + 중앙도서관 대계단·현관 ---------- */
 const siteLabels=[];
 {const P=M.props||[];const parts=[];const ct=new THREE.Color(),cs=new THREE.Color();
   const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,16),SPH=new THREE.IcosahedronGeometry(1,1),CYL8=new THREE.CylinderGeometry(1,1,1,8),TOR=new THREE.TorusGeometry(1,.03,4,36),POT=new THREE.CylinderGeometry(1,.65,1,12);
@@ -321,7 +327,7 @@ const siteLabels=[];
   const shrubs=[];   // [x,y,z,크기,색]
   const pines=[];
   for(const o of P){const y0=hAt(o.x,o.z),X=o.x-OX,Z=o.z-OZ,ry=-THREE.MathUtils.degToRad(o.a||0);
-    if(o.k==='statue'){/* 사진(광장동상.png): 넓은 4단 받침 + 화강석 좌대(앞면 검은 명판) + 청동 3인이 경위선 지구본을 들어 올림 */
+    if(o.k==='statue'){/* 사진(미래광장동상.png): 넓은 4단 받침 + 화강석 좌대(앞면 검은 명판) + 청동 3인이 경위선 지구본을 들어 올림 */
       const WL=(lx,ly,lz)=>new THREE.Vector3(X+Math.cos(ry)*lx+Math.sin(ry)*lz,ly,Z-Math.sin(ry)*lx+Math.cos(ry)*lz);
       [[9.2,0],[8.3,.22],[7.4,.44],[6.5,.66]].forEach(([r,h])=>put(CYL8,mk(X,y0+h+.11,Z,r,.22,r,ry+Math.PI/8),'#d2cfc7','#b1aea6'));
       const py=y0+.88,fy=py+2.4,gy=fy+4.3,GR=1.6,BR='#4e4b3c',BR2='#3c3a2f';
@@ -338,7 +344,7 @@ const siteLabels=[];
         put(SPH,new THREE.Matrix4().compose(v3.set(X+nrm.x*GR,gy+nrm.y*GR,Z+nrm.z*GR),qq.setFromUnitVectors(new THREE.Vector3(0,0,1),nrm),s3.set(a,b2,.05)),BR,BR2)}
       for(const [lx,lz,c] of [[-3.6,2.7,'#e3b52c'],[3.6,2.7,'#c8402f'],[-3.6,-2.7,'#c8402f'],[3.6,-2.7,'#e3b52c']]){const q=WL(lx,y0+.88,lz);
         put(POT,mk(q.x,q.y+.3,q.z,.55,.6,.55),'#9a5a3a','#874c30');put(SPH,mk(q.x,q.y+.75,q.z,.62,.38,.62),c,c)}
-      siteLabels.push({n:'광장 · '+o.n,cx:o.x,cz:o.z,top:y0+12});}
+      siteLabels.push({n:'미래광장 · '+o.n,cx:o.x,cz:o.z,top:y0+12});}
     else if(o.k==='gpillar'){/* 정문 기둥: 화강석 쌓기, 높이 제각각 */
       const nC=Math.round(o.h/.9),r2=-THREE.MathUtils.degToRad(o.a);
       for(let k=0;k<nC;k++)put(BOX,mk(X,y0+k*.9+.45,Z,o.w*(k%2?.97:1),.9,o.d*(k%2?.97:1),r2),'#aaa69d',k%2?'#9d9990':'#aba79e');
@@ -524,7 +530,7 @@ function onShot(s){s.fl.getWorldPosition(gTmp);if(s.tgt)gDir.subVectors(s.tgt,gT
 /* 총알 한 발: 발사점 o, 방향 dir, 쏜 쪽 s(병사 또는 차량 정보 {team,kind,x,z}) */
 function shoot(o,dir,s){let t=trc.find(t=>t.life<=0);if(!t){if(trc.length>90)return;t={m:new THREE.Mesh(trGeo,trMat),life:0};scene.add(t.m);trc.push(t)}
   if(o!==gTmp)gTmp.copy(o);if(dir!==gDir)gDir.copy(dir);t.from=s;
-  const h=CB.ray(gTmp,gDir,180,s.root?s:null);   // 총알 막힘: 지형·건물·나무·차량·소품·병사
+  const h=CB.ray(gTmp,gDir,(s.team==='P'||s.kind==='player')?57:180,s.root?s:null);   // 총알 막힘: 지형·건물·나무·차량·소품·병사 (플레이어 사격 판정 57 m, 피해는 52 m까지)
   if(AU&&AU.ready){const cat=s.kind==='player'||s.team==='P'?'prifle':s.kind==='mg'||s.kind==='jeep'||s.kind==='apc'?'mg':s.kind==='sniper'?'sniper':'rifle';AU.play(cat,gTmp);if(cat==='sniper')AU.play('bolt',gTmp,{delay:.7});s.lastShot=performance.now();if(cat==='mg')s.mgTail=true;heat=Math.min(2,heat+.08);
     const dl=gTmp.distanceTo(auL);if(dl<12&&s.root)AU.play('casing',new THREE.Vector3(s.x,hAt(s.x+OX,s.z+OZ)+.05,s.z),{delay:.3+Math.random()*.25});
     if(s!==P||!solOn){const tt=Math.max(0,Math.min(h?h.t:120,auT.copy(auL).sub(gTmp).dot(gDir)));const cp=gTmp.clone().addScaledVector(gDir,tt);if(tt>6&&cp.distanceTo(auL)<3.5)AU.play('crack',cp,{noOcc:true})}}
@@ -550,8 +556,8 @@ function handPos(s){const v=new THREE.Vector3();s.B.RightHand.getWorldPosition(v
 function addSoldier(kind,R,ang,dir,ti){const s=SOL.make(kind,SCX+R*Math.cos(ang),SCZ+R*Math.sin(ang));s.R=R;s.ang=ang;s.dir=dir;s.ti=ti;s.tt=0;s.task=null;s.onShot=onShot;return s}
 function setTask(s,name){s.task=name;s.once=false;s.tt=TASKS.find(t=>t[0]===name)?.[1]||3}
 function solInit(){SOL=Soldiers(THREE,scene,(x,z)=>hAt(x+OX,z+OZ));CB=Combat(THREE,scene,M,hAt,OX,OZ);if(VEH){CB.addDyn(VEH.dyn);VEH.setFX(CB)}GR=Grenades(THREE,scene,CB,hAt,OX,OZ,onBoom,(p,mat,v)=>{if(!AU||v<.6)return;AU.play(mat==='metal'?'gb_metal':mat==='concrete'||mat==='wood'?'gb_hard':'gb_soft',p,{gain:Math.min(1,v/6)})});
-  squad=[addSoldier('player',13,0,1,0),addSoldier('rifle',15,1.6,-1,3),addSoldier('mg',17,3.1,1,6),addSoldier('cmd',14.5,4.6,-1,8),addSoldier('sniper',19,5.5,1,2),addSoldier('gren',16,2.3,-1,6)];P=squad[0];SOL.cam=camera;
-  const kinds=['rifle','sniper','rifle','mg','gren','player'];for(let i=0;i<16;i++){const s=addSoldier(kinds[i%6],10+((i*7)%11),i*.39,i%2?1:-1,i%TASKS.length);s.off=true;s.root.visible=false;crowd.push(s)}
+  squad=[addSoldier('player',13,0,1,0),addSoldier('rifle',15,1.6,-1,3),addSoldier('mg',17,3.1,1,6),addSoldier('cmd',14.5,4.6,-1,8),addSoldier('rifle',19,5.5,1,2),addSoldier('gren',16,2.3,-1,6)];P=squad[0];SOL.cam=camera;
+  const kinds=['rifle','rifle','rifle','mg','gren','player'];for(let i=0;i<16;i++){const s=addSoldier(kinds[i%6],10+((i*7)%11),i*.39,i%2?1:-1,i%TASKS.length);s.off=true;s.root.visible=false;crowd.push(s)}
   for(const s of [...squad,...crowd]){setTask(s,TASKS[s.ti][0]);s.onHit=(x,d)=>{SOL.hit(x);x.hits=(x.hits||0)+1;if(x.hits>=3&&!x.dead&&x.task!=='die'){x.dieDir={x:d.x,z:d.z};x.blast=0;setTask(x,'die')}}}
   SOL.collide=(a,b,s)=>CB.segment(a,b,s);CB.setSoldiers([...squad,...crowd])}
 function runTask(s,dt){if(s.off)return;
