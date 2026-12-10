@@ -24,8 +24,9 @@ export function Game(C) {
      ZDIF[구역번호-1] = easy/normal/hard. 수정하려면 이 배열만 바꾸면 됨
      acc 정확도 배율 · react 반응시간 배율(작을수록 빠름) · hp 체력 배율 · reserveDelay 경보 후 예비대 출동(초) · resFrac 예비대 인원 비율
      hardFrac 증원(추가 병력) 비율 · hardVeh 증원 차량 가동 · neighborHelp 경보 때 옆 구역에서 오는 지원 인원 */
-  const ZDIF = ['easy', 'easy', 'easy', 'easy', 'easy', 'easy', 'easy', 'easy', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'hard', 'hard', 'hard', 'hard', 'hard', 'hard', 'hard'];
-  const DIF = { easy: { name: '쉬움', col: '#7dffa0', acc: .8, react: 1.25, hp: 1, reserveDelay: 45, resFrac: .5, hardFrac: 0, hardVeh: false, neighborHelp: 0 },
+const ZMUL = [1, 1, 1.25, 1, 1.5, 1, 1.25, 2, 1.5, 2, 1.5, 1, 1.25, 1.25, 2, 1.5, 1.25, 1, 1, 1, 1, 2, 1.5]; // 구역별 적 체력 배수(무작위 1회 고정): 보통 9 · 1.25배 5 · 1.5배 5 · 2배 4
+  const ZDIF = ['normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'normal', 'hard', 'hard', 'hard', 'hard', 'hard', 'hard', 'hard'];
+  const DIF = { 
     normal: { name: '보통', col: '#ffe08a', acc: 1, react: 1, hp: 1, reserveDelay: 30, resFrac: 1, hardFrac: .5, hardVeh: false, neighborHelp: 0 },
     hard: { name: '어려움', col: '#ff8a6a', acc: 1.35, react: .7, hp: 1.3, reserveDelay: 15, resFrac: 1, hardFrac: 1, hardVeh: true, neighborHelp: 3 } };
   /* ---------- 구역 ---------- */
@@ -43,7 +44,7 @@ export function Game(C) {
   const zDist = (zz, x, z) => Math.hypot(Math.max(zz.bb[0] - x, 0, x - zz.bb[2]), Math.max(zz.bb[1] - z, 0, z - zz.bb[3]));
   const recN = () => { const r = Z.find(z => z.st !== 'captured'); return r ? r.n : 0 };
   const mul = zz => DIF[zz.diff] || DIF.normal;
-  for (const zz of Z) zz.diff = ZDIF[zz.n - 1] || 'normal';
+  for (const zz of Z) { zz.diff = ZDIF[zz.n - 1] || 'normal'; zz.hpM = ZMUL[zz.n - 1] || 1; zz.lvl = { 1: 0, 1.25: 1, 1.5: 2, 2: 3 }[zz.hpM] || 0 }   // 배수 단계: 명중률 +5%·사격 간격 -5% per 단계
   for (const v of VEH.list) if (v.hard && (DIF[ZDIF[v.stage - 1]] || {}).hardVeh) VEH.activate(v);
   VEH.list.forEach((v, i) => { v.i = i; if (GUEST) v.net = true });   // 어려움 구역은 증원 차량도 처음부터 가동
 
@@ -138,7 +139,7 @@ export function Game(C) {
   function spawnUnit(zz, e, mode, pos) {
     if (e.dead || e.unit) return; const s = SOL.make(e.k, (pos ? pos[0] : e.x) - OX, (pos ? pos[1] : e.z) - OZ); e.unit = s; s.team = 'E'; s.Z = zz; s.ent = e; s.face = e.f || 0;
     if (e.roof != null) s.yFix = roofY(e.roof);
-    s.hp = (e.k === 'cmd' ? BOSS_HP : 100) * mul(zz).hp; s.onShot = onShot; s.mag = e.k === 'mg' ? 60 : e.k === 'sniper' ? 5 : 30; s.reloadDur = e.k === 'mg' ? 1.8 : 1.2;   // 구역 보스 = 지휘관. 체력 680 = 근거리(30 m 이하) 소총 34피해 기준 20발
+    s.hp = (e.k === 'cmd' ? BOSS_HP : 100) * mul(zz).hp * zz.hpM; s.onShot = onShot; s.mag = e.k === 'mg' ? 60 : e.k === 'sniper' ? 5 : 30; s.reloadDur = e.k === 'mg' ? 1.8 : 1.2;   // 구역 보스 = 지휘관. 체력 680 = 근거리(30 m 이하) 소총 34피해 기준 20발
     s.onHit = (x, d) => { const sh = G.lastShooter; if (!sh || sh.team !== 'P' || sh.cosm) return; dmgU(x, d, sh, sh === P && offScr(x)) };
     s.ai = { st: e.roof != null ? 'roof' : e.patrol ? 'patrol' : 'idle', aw: 0, think: Math.random() * .4, seeT: -99, lk: null, cd: R(.5, 1.5), hold: 0, pi: 0, wait: 0, cov: null, nadeCd: R(3, 8), lostT: 0, stuck: 0, mv: null, roof: e.roof != null };
     if (mode) { s.ai.st = mode; s.ai.lk = zz.lk ? { ...zz.lk } : { x: zz.lab[0] - OX, z: zz.lab[1] - OZ } }
@@ -175,15 +176,18 @@ export function Game(C) {
     if (Math.abs(dx) > 1e-4 && !blocked(s, s.x + dx + Math.sign(dx) * .35, s.z)) { s.x += dx; return .6 }
     if (Math.abs(dz) > 1e-4 && !blocked(s, s.x, s.z + dz + Math.sign(dz) * .35)) { s.z += dz; return .6 } return 0 }
   function walk(s, tx, tz, sp, dt, faceMove = true) { const dx = tx - s.x, dz = tz - s.z, L = Math.hypot(dx, dz); if (L < .4) { s.spd = 0; s.vx = s.vz = 0; return true }
-    const st = Math.min(L, sp * dt), m = tryMove(s, dx / L * st, dz / L * st); s.spd = sp * m; s.vx = dx / L * s.spd; s.vz = dz / L * s.spd;
-    if (faceMove) s.face += angDiff(Math.atan2(dx, dz), s.face) * Math.min(1, dt * 8); if (m === 0) s.ai.stuck += dt; else s.ai.stuck = Math.max(0, s.ai.stuck - dt); return false }
+    const A = s.ai; let ux = dx / L, uz = dz / L;
+    if (A.sideT > 0) { A.sideT -= dt; const sx = -uz * A.sideS, sz = ux * A.sideS; ux = sx * .85 + ux * .15; uz = sz * .85 + uz * .15; const k = Math.hypot(ux, uz) || 1; ux /= k; uz /= k }   // 막히면 옆으로 빠짐
+    const st = Math.min(L, sp * dt), m = tryMove(s, ux * st, uz * st); s.spd = sp * m; s.vx = ux * s.spd; s.vz = uz * s.spd;
+    if (faceMove) s.face += angDiff(Math.atan2(dx, dz), s.face) * Math.min(1, dt * 8);
+    if (m === 0) { A.stuck += dt; if (A.stuck > .35 && !(A.sideT > 0)) { A.sideS = Math.random() < .5 ? 1 : -1; A.sideT = 1.1; A.stuck = 0 } } else A.stuck = Math.max(0, A.stuck - dt); return false }
   const still = s => { s.spd = 0; s.vx = s.vz = 0 };
 
   /* ---------- 적 사격 ---------- */
   const SPR = { rifle: .08, cmd: .085, gren: .085, mg: .09, sniper: .014 };
   function chest(y = 1.25) { return V3(T.x + (T.vx || 0) * .15, gH(T.x, T.z) + (T.crouch ? .85 : y), T.z + (T.vz || 0) * .15) }
   function firing() { const t = performance.now(); let n = 0; for (const u of SOL.list) if (u.team === 'E' && !u.dead && (u.burst > 0 || t - (u.firedAt || 0) < 900)) n++; for (const v of VEH.list) if (!v.dead && (v.burst > 0 || t - (v.firedAt || 0) < 900)) n++; return n }
-  function fireAt(s, n) { s.firedAt = performance.now(); const a = mul(s.Z).acc, mv = s.spd > .3 ? 1.8 : 1; s.spread = SPR[s.kind] * mv / a * (T.spd > 3 ? 1.3 : 1) * (s.kind === 'sniper' && !((s.scrT || 0) > .4) ? 3.5 : 1); s.tgt = chest(); tA.set(s.x, eyeY(s), s.z); if (!los(tA, s.tgt, s, T)) { const hd = chest(1.6); if (los(tA, hd, s, T)) s.tgt = hd } SOL.fire(s, n); s.mag -= n; ev(['f', s.ent.id, n, r1(s.tgt.x), r1(s.tgt.y), r1(s.tgt.z), Math.round(s.spread * 1000) / 1000]) }
+  function fireAt(s, n) { s.firedAt = performance.now(); const a = mul(s.Z).acc * (1 + .05 * (s.Z.lvl || 0)), mv = s.spd > .3 ? 1.8 : 1; s.spread = SPR[s.kind] * mv / a * (T.spd > 3 ? 1.3 : 1) * (s.kind === 'sniper' && !((s.scrT || 0) > .4) ? 3.5 : 1); s.tgt = chest(); tA.set(s.x, eyeY(s), s.z); if (!los(tA, s.tgt, s, T)) { const hd = chest(1.6); if (los(tA, hd, s, T)) s.tgt = hd } SOL.fire(s, n); s.mag -= n; ev(['f', s.ent.id, n, r1(s.tgt.x), r1(s.tgt.y), r1(s.tgt.z), Math.round(s.spread * 1000) / 1000]) }
 
   /* ---------- 적 판단 ---------- */
   function think(s, dt) {
@@ -232,7 +236,7 @@ export function Game(C) {
       if (s.kind === 'sniper') { A.hold += dt; if (A.hold > (s.Z.diff === 'hard' ? 1.0 : 1.3) && A.cd <= 0 && s.burst <= 0) { fireAt(s, 1); A.cd = R(3.2, 4.5) * mul(s.Z).react; A.hold = 0 } }
       else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7 && firing() >= (s.ent && s.ent.k === 'cmd' ? 99 : s.Z.diff === 'hard' ? 5 : 3)) A.cd = R(.3, .8);
       else if (A.cd <= 0 && s.burst <= 0 && s.aimW > .7) { const n = s.kind === 'mg' ? (6 + Math.random() * 5 | 0) : (3 + Math.random() * 3 | 0); fireAt(s, n);
-        A.cd = (s.kind === 'mg' ? R(1.4, 2.4) : R(.9, 1.8)) * mul(s.Z).react } }
+        A.cd = (s.kind === 'mg' ? R(1.4, 2.4) : R(.9, 1.8)) * mul(s.Z).react * (1 - .05 * (s.Z.lvl || 0)) } }
     else { A.hold = Math.max(0, A.hold - dt * 2); if (!fighting) s.aim = A.st === 'alert' || A.st === 'combat' }
     if (s.mag <= 0 && s.reloadT <= 0) { SOL.reload(s); s.mag = s.kind === 'mg' ? 60 : s.kind === 'sniper' ? 5 : 30 }
     // 이동
@@ -241,7 +245,7 @@ export function Game(C) {
     if (A.roof || A.st === 'idle') { still(s); s.crouch = (A.roof && !seen) || !!A.rest; return }
     if (A.st === 'patrol') { const pt = s.ent.patrol; if (A.wait > 0) { A.wait -= dt; still(s); return } const t = pt[A.pi % pt.length];
       if (walk(s, t[0] - OX, t[1] - OZ, 1.45, dt) || A.stuck > 2) { A.pi++; A.stuck = 0; if (Math.random() < .25) A.wait = R(1.5, 3) } s.aim = false; s.crouch = false; return }
-    if (A.st === 'alert') { s.crouch = false; if (A.lk && Math.hypot(A.lk.x - s.x, A.lk.z - s.z) > 6 && Math.random() < .002) A.lk = null; still(s); if (A.lk) s.face += angDiff(Math.atan2(A.lk.x - s.x, A.lk.z - s.z), s.face) * Math.min(1, dt * 3); return }
+    if (A.st === 'alert') { s.crouch = false; if (A.lk && Math.hypot(A.lk.x - s.x, A.lk.z - s.z) > 6 && Math.random() < .002) A.lk = null; still(s); if (!(A.scanT > 0)) { A.scanT = R(.9, 1.6); A.scanA = (Math.random() - .5) * 1.2 } A.scanT -= dt; const base = A.lk ? Math.atan2(A.lk.x - s.x, A.lk.z - s.z) : s.face; s.face += angDiff(base + A.scanA, s.face) * Math.min(1, dt * 3); return }
     if (A.st === 'help' || A.st === 'advance') { const t = A.lk || { x: T.x, z: T.z }; s.crouch = false; if (walk(s, t.x, t.z, 4.2, dt, !seen) || A.stuck > 2) { A.st = 'combat'; A.stuck = 0 } return }
     if (A.st === 'combat') {
       if (A.final && d > 20) { s.crouch = false; walk(s, T.x, T.z, seen ? 2.6 : 1.5, dt); return }   // 최종보스: 천천히 플레이어를 찾아다니며 교전
@@ -432,7 +436,7 @@ export function Game(C) {
     for (const b of bossList()) { const d = Math.hypot(b.x - P.x, b.z - P.z); if (d < 60 && !b.ent.bw) { b.ent.bw = true; bmsg(`${b.ent.final ? '최종 보스' : b.Z.n + '구역 보스'} 접근 · 미니맵 ◆ 확인`, 3000, '#ffd23c') } if (d < 90 && !near) near = b }
     if (!bossEl) { bossEl = document.createElement('div'); bossEl.style.cssText = 'position:fixed;left:50%;top:92px;transform:translateX(-50%);width:min(70vw,380px);padding:6px 10px;border-radius:8px;background:rgba(0,0,0,.6);border:1px solid #ffd23c;color:#ffd23c;font:bold 13px sans-serif;text-align:center;pointer-events:none;z-index:5;display:none';
       bossEl.innerHTML = '<b></b><div style="height:8px;background:#333;border-radius:4px;overflow:hidden;margin-top:4px"><i style="display:block;height:100%;background:#ffd23c"></i></div>'; document.body.appendChild(bossEl) }
-    if (near) { bossEl.style.display = 'block'; bossEl.firstChild.textContent = near.ent.final ? '최종 보스' : `${near.Z.n}구역 지휘관(보스)`; bossEl.lastChild.firstChild.style.width = Math.max(0, Math.min(100, near.hp / (near.ent.final ? FINAL_HP : BOSS_HP * mul(near.Z).hp) * 100)).toFixed(1) + '%' } else bossEl.style.display = 'none' }
+    if (near) { bossEl.style.display = 'block'; bossEl.firstChild.textContent = near.ent.final ? '최종 보스' : `${near.Z.n}구역 지휘관(보스)`; bossEl.lastChild.firstChild.style.width = Math.max(0, Math.min(100, near.hp / (near.ent.final ? FINAL_HP : BOSS_HP * mul(near.Z).hp * near.Z.hpM) * 100)).toFixed(1) + '%' } else bossEl.style.display = 'none' }
   const focusZ = () => curZ || Z.reduce((best, zz) => { const d = Math.hypot((zz.bb[0] + zz.bb[2]) / 2 - (P.x + OX), (zz.bb[1] + zz.bb[3]) / 2 - (P.z + OZ)); return !best || d < best.d ? { zz, d } : best }, null).zz;
   function drawMap() { bossFrame(); const g = map.getContext('2d'); g.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); g.clearRect(0, 0, MS, MS); const rn = recN(), bl = (performance.now() / 300 | 0) % 2, now = performance.now();
     const fz = focusZ(), fzS = Math.max(fz.bb[2] - fz.bb[0], fz.bb[3] - fz.bb[1]);
@@ -531,8 +535,8 @@ export function Game(C) {
       for (const v of VEH.list) if (v.dead && !v.counted) { v.counted = true; G.kills++ } }   // 총·수류탄 격파 모두 처치 수
     for (const q of PL) if (q !== P) { remStep(q, dt, now); if (HOST && !q.dead && now - (q.lastDmg || 0) > 4000 && q.hp < 100) q.hp = Math.min(100, q.hp + 12 * dt) }
     P.firing = !P.dead && (P.burst > 0 || now - (P.lastShot || -1e9) < 160);
-    if (!P.pRing) { P.pRing = new THREE.Mesh(new THREE.CircleGeometry(.9, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .6, depthWrite: false, fog: false, depthTest: false })); P.pRing.renderOrder = 5; scene.add(P.pRing) }   // 플레이어 발밑 표시(식별용)
-    P.pRing.visible = !P.dead; P.pRing.position.set(P.x, gH(P.x, P.z) + .12, P.z);
+    if (!P.pRing) { P.pRing = new THREE.Mesh(new THREE.RingGeometry(.8, .864, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff27a, transparent: true, opacity: .9, depthWrite: false, fog: false })); P.pRing.renderOrder = 5; scene.add(P.pRing) }   // 플레이어 발밑 표시(식별용)
+    P.pRing.visible = !P.dead; P.pRing.position.set(P.x, gH(P.x, P.z) + .2, P.z);
     if (NET) { G.netT = (G.netT || 0) - dt; if (G.netT <= 0) { G.netT = HOST ? (NET.relayAny ? .2 : .083) : .05; if (HOST) sendSnap(now); else sendInput() } }
     tags();
     vbar(); edges();
