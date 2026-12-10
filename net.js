@@ -5,7 +5,7 @@
 export const SLOTS = [{ kind: 'player', name: '노랑', col: '#ffd23a' }, { kind: 'p1', name: '파랑', col: '#3fc0ff' }, { kind: 'p2', name: '보라', col: '#d27aff' }, { kind: 'p3', name: '주황', col: '#ff8a3c' }];
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
-const LT = 'pxfront1/';
+const LT = 'pxyang1/';
 
 /* 아주 작은 MQTT 3.1.1 클라이언트(웹소켓) */
 function mqtt(url, cid) {
