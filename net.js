@@ -5,7 +5,7 @@
 export const SLOTS = [{ kind: 'player', name: '노랑', col: '#ffd23a' }, { kind: 'p1', name: '파랑', col: '#3fc0ff' }, { kind: 'p2', name: '보라', col: '#d27aff' }, { kind: 'p3', name: '주황', col: '#ff8a3c' }];
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }];
 const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081'];
-const LT = 'pxfront1/';
+const LT = 'pxyang1/';
 
 /* 아주 작은 MQTT 3.1.1 클라이언트(웹소켓) */
 function mqtt(url, cid) {
@@ -77,7 +77,7 @@ export function makeNet() {
       if (m.t === 'bye') { dropPeer(P); return }
       P.last = performance.now(); if (m.t === 'ka') return; if (N.onMsg) N.onMsg(P.slot, m) };
     dc.onclose = () => dropPeer(P) }
-  N.startGame = () => { N.started = true; N.bcast({ t: 'start' }); roster() };
+  N.startGame = () => { N.started = true; N.bcast({ t: 'start', map: (window.PF_MAP || {}).id }); roster() };
 
   /* ----- 참가자 ----- */
   N.join = async (rid, name) => {
@@ -107,7 +107,7 @@ export function makeNet() {
     dc.onmessage = e => { let m; try { m = JSON.parse(e.data) } catch (err) { return }
       if (m.t === 'welcome') { if (!welcomed) { welcomed = true; N.me = m.slot; status(`연결되었습니다 · 내 색: <b style="color:${SLOTS[m.slot].col}">${SLOTS[m.slot].name}</b>` + (m.started ? '' : ' · 방장이 시작하기를 기다리는 중')); if (m.started && N.onStart) N.onStart() } return }
       if (m.t === 'roster') { N.players = m.list; if (N.onRoster) N.onRoster(); return }
-      if (m.t === 'start') { if (N.onStart) N.onStart(); return }
+      if (m.t === 'start') { if (m.map && window.PF_MAP && m.map !== window.PF_MAP.id) { const s = document.getElementById('mpSt'); if (s) s.textContent = '방장은 다른 맵에서 시작했습니다. 방장과 같은 맵을 골라 다시 들어오세요.'; return } if (N.onStart) N.onStart(); return }
       if (N.onMsg) N.onMsg(0, m) };
     dc.onclose = () => { if (N.onLost) N.onLost('방장과 연결이 끊겼습니다') } }
   N.leave = () => { try { if (N.role === 'guest') N.send(0, { t: 'bye' }); else N.bcast({ t: 'end' }) } catch (e) { } };
