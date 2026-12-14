@@ -1,0 +1,312 @@
+{
+ "prifle": [
+  {
+   "f": "prifle1.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.668
+  },
+  {
+   "f": "prifle2.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.662
+  },
+  {
+   "f": "prifleB1.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 1.4
+  }
+ ],
+ "rifle": [
+  {
+   "f": "rifle1.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.789
+  },
+  {
+   "f": "rifle2.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.627
+  },
+  {
+   "f": "rifle3.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.789
+  },
+  {
+   "f": "rifle4.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 0.789
+  },
+  {
+   "f": "rifleB1.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 1.5
+  }
+ ],
+ "crack": [
+  {
+   "f": "crack1.mp3",
+   "g": 0.7,
+   "loop": false,
+   "d": 0.35
+  },
+  {
+   "f": "crack2.mp3",
+   "g": 0.7,
+   "loop": false,
+   "d": 0.35
+  },
+  {
+   "f": "crack3.mp3",
+   "g": 0.7,
+   "loop": false,
+   "d": 0.35
+  }
+ ],
+ "casing": [
+  {
+   "f": "casing1.mp3",
+   "g": 0.25,
+   "loop": false,
+   "d": 0.27
+  },
+  {
+   "f": "casing2.mp3",
+   "g": 0.25,
+   "loop": false,
+   "d": 0.31
+  },
+  {
+   "f": "casing3.mp3",
+   "g": 0.25,
+   "loop": false,
+   "d": 0.35
+  }
+ ],
+ "reload": [
+  {
+   "f": "reload1.mp3",
+   "g": 0.6,
+   "loop": false,
+   "d": 1.5
+  },
+  {
+   "f": "reload2.mp3",
+   "g": 0.6,
+   "loop": false,
+   "d": 1.55
+  }
+ ],
+ "pin": [
+  {
+   "f": "pin.mp3",
+   "g": 0.6,
+   "loop": false,
+   "d": 0.18
+  }
+ ],
+ "throw": [
+  {
+   "f": "throw.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.45
+  }
+ ],
+ "gb_metal": [
+  {
+   "f": "gb_metal1.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.25
+  },
+  {
+   "f": "gb_metal2.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.25
+  }
+ ],
+ "gb_hard": [
+  {
+   "f": "gb_hard1.mp3",
+   "g": 0.45,
+   "loop": false,
+   "d": 0.108
+  },
+  {
+   "f": "gb_hard2.mp3",
+   "g": 0.45,
+   "loop": false,
+   "d": 0.096
+  }
+ ],
+ "gb_soft": [
+  {
+   "f": "gb_soft1.mp3",
+   "g": 0.4,
+   "loop": false,
+   "d": 0.15
+  },
+  {
+   "f": "gb_soft2.mp3",
+   "g": 0.4,
+   "loop": false,
+   "d": 0.15
+  }
+ ],
+ "boom": [
+  {
+   "f": "boom1.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 2.514
+  },
+  {
+   "f": "boom2.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 4
+  },
+  {
+   "f": "boom3.mp3",
+   "g": 1,
+   "loop": false,
+   "d": 3.4
+  }
+ ],
+ "debris": [
+  {
+   "f": "debris1.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 2.6
+  },
+  {
+   "f": "debris2.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 1.451
+  }
+ ],
+ "imp_concrete": [
+  {
+   "f": "imp_conc1.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.35
+  },
+  {
+   "f": "imp_conc2.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.458
+  },
+  {
+   "f": "imp_conc3.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.329
+  }
+ ],
+ "imp_metal": [
+  {
+   "f": "imp_metal1.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.435
+  },
+  {
+   "f": "imp_metal2.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.435
+  },
+  {
+   "f": "imp_metal3.mp3",
+   "g": 0.55,
+   "loop": false,
+   "d": 0.435
+  }
+ ],
+ "imp_wood": [
+  {
+   "f": "imp_wood1.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.248
+  },
+  {
+   "f": "imp_wood2.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.281
+  },
+  {
+   "f": "imp_wood3.mp3",
+   "g": 0.5,
+   "loop": false,
+   "d": 0.403
+  }
+ ],
+ "imp_body": [
+  {
+   "f": "imp_body1.mp3",
+   "g": 0.6,
+   "loop": false,
+   "d": 0.395
+  },
+  {
+   "f": "imp_body2.mp3",
+   "g": 0.6,
+   "loop": false,
+   "d": 0.374
+  }
+ ],
+ "step_hard": [
+  {
+   "f": "step_hard1.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.36
+  },
+  {
+   "f": "step_hard2.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.325
+  },
+  {
+   "f": "step_hard3.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.325
+  },
+  {
+   "f": "step_hard4.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.348
+  },
+  {
+   "f": "step_hard5.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.319
+  },
+  {
+   "f": "step_hard6.mp3",
+   "g": 0.35,
+   "loop": false,
+   "d": 0.342
+  }
+ ]
+}
