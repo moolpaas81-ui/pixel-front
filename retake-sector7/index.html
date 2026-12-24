@@ -1973,7 +1973,7 @@ function updEnemies(dt){
     }
     // 관성: 가려는 속도로 한 번에 바뀌지 않게 하고, 맞은 직후에는 느려짐
     {if(e.slow>0)e.slow-=dt;const k=1-(e.kind==='boss'?.25:.6)*clamp((e.slow||0)/.35,0,1),id=1/Math.max(dt,1e-4);
-      let ax=(e.x-ex0)*id*k-(e.mx||0),az=(e.z-ez0)*id*k-(e.mz||0);const al=Math.hypot(ax,az),am=E_ACC*dt;if(al>am){ax*=am/al;az*=am/al;}
+      let ax=(e.x-ex0)*id*k-(e.mx||0),az=(e.z-ez0)*id*k-(e.mz||0);const al=Math.hypot(ax,az),am=E_ACC*dt;if(al>1e-9&&al>am){ax*=am/al;az*=am/al;}
       e.mx=(e.mx||0)+ax;e.mz=(e.mz||0)+az;if(!moved&&Math.hypot(e.mx,e.mz)<.05)e.mx=e.mz=0;
       e.x=ex0+e.mx*dt;e.z=ez0+e.mz*dt;if(e.mx||e.mz)resolve(e,.4);
       const rx=(e.x-ex0)*id,rz=(e.z-ez0)*id;if(Math.hypot(rx,rz)<Math.hypot(e.mx,e.mz)){e.mx=rx;e.mz=rz;}}   // 벽에 막힌 만큼은 속도를 잃음
@@ -2508,7 +2508,7 @@ let lastDraw=0;
 function applyGfx(){renderer.setPixelRatio(SET.eco?1:Math.min(window.devicePixelRatio||1,1.5));sun.castShadow=!SET.eco&&!(typeof DARK!=='undefined'&&DARK);fitCam();}
 function loop(now){
   requestAnimationFrame(loop);const iv=SET.eco?1000/30:1000/60;if(now-lastDraw<iv-1)return;lastDraw+=iv;if(now-lastDraw>iv)lastDraw=now;   // 화면 갱신 상한: 60fps (절전 30fps) — 남는 시간은 다음 장으로 넘겨서 75·90·144Hz 화면에서도 평균 60장 유지
-  const rdt=Math.min(.05,(now-last)/1000);last=now;
+  const rdt=clamp((now-last)/1000,0,.05);last=now;
   if(running&&slowCd>0)slowCd-=rdt;if(running&&kcT>0)kcT-=rdt;
   let ts=1;if(running&&slowT>0){slowT-=rdt;ts=slowT>.4?.3:.3+.7*(1-slowT/.4);if(slowT<=0){ts=1;$('slowV').style.opacity=0;}}   // 슬로모션: 30% 속도, 끝 0.4초에 원래대로
   const dt=rdt*ts;
