@@ -886,8 +886,8 @@ return dress;})();
 const MUP=new THREE.Vector3(0,1,0),mV=new THREE.Vector3(),mQ1=new THREE.Quaternion(),mQ2=new THREE.Quaternion(),mQ3=new THREE.Quaternion();
 const M_UPPER=/^(spine_02|spine_03|clavicle|upperarm|lowerarm|hand|index|middle|pinky|ring|thumb|neck|Head)/;
 const M_LOCO=['Idle_Loop','Walk_Loop','Jog_Fwd_Loop','Sprint_Loop','Crouch_Idle_Loop','Crouch_Fwd_Loop'];
-const M_AMP=.8;   // 보폭 비율(1 = 원래 동작)
-const M_STRIDE={Idle_Loop:1,Walk_Loop:1.9*M_AMP,Jog_Fwd_Loop:3.3*M_AMP,Sprint_Loop:4.4*M_AMP,Crouch_Idle_Loop:1,Crouch_Fwd_Loop:2.2*M_AMP};
+const M_AMP={Walk_Loop:1,Jog_Fwd_Loop:.5,Sprint_Loop:.65,Crouch_Fwd_Loop:.9};   // 보폭 비율(1 = 원래 동작)
+const M_STRIDE={Idle_Loop:1,Walk_Loop:1.27,Jog_Fwd_Loop:2.81,Sprint_Loop:3.67,Crouch_Idle_Loop:1,Crouch_Fwd_Loop:1.23};   // 두 걸음에 나아가는 거리(m): 위 비율에서 땅에 닿은 발의 속도를 재서 맞춘 값 (비율을 바꾸면 다시 재야 함)
 const M_OVER=['Pistol_Idle_Loop','Pistol_Aim_Neutral','Pistol_Reload','OverhandThrow','Hit_Chest','Hit_Head','Pistol_Shoot'];
 const M_FULL=['Roll','Death01','Hit_Knockback'];
 const M_COL={p:{main:0x7d8b97,joint:0x2a3038,helm:0x4f5a63},e:{main:0x9a835c,joint:0x473a2a,helm:0x6c5d3e}};
@@ -949,16 +949,20 @@ function animGLB(s,o,dt){
   // 하체 방향: 이동 방향 (뒷걸음은 거꾸로 재생)
   let rel=0,dir=1;
   if(sp>.4&&!o.dead){rel=norm(Math.atan2(o.vx,o.vz)-o.yaw);if(Math.abs(rel)>1.85){rel=norm(rel+Math.PI);dir=-1;}rel=clamp(rel,-1.6,1.6);}
-  s.low=angLerp(s.low,rel,Math.min(1,dt*10));
+  // 제자리 회전: 발은 땅에 두고 허리 위만 돌다가, 20도 넘게 틀어지면 발을 옮겨 따라감
+  let dy=s.py===undefined?0:norm(o.yaw-s.py);s.py=o.yaw;if(Math.abs(dy)>1)dy=0;
+  if(sp>.4||o.dead||o.roll>=0){s.low=angLerp(s.low,rel,Math.min(1,dt*10));s.turn=false;}
+  else{s.low=clamp(norm(s.low-dy),-.8,.8);if(Math.abs(s.low)>.35)s.turn=true;if(s.turn){s.low-=s.low*Math.min(1,dt*6);if(Math.abs(s.low)<.06)s.turn=false;}}
+  s.tw=mW(s.tw||0,s.turn?1:0,dt,12);const spA=Math.max(sp,.75*s.tw);   // spA: 다리 동작에 쓰는 속도
   // 이동 동작 가중치
   const cr=clamp(o.crouch||0,0,1),tw={};M_LOCO.forEach(n=>tw[n]=0);
-  const pts=[[0,'Idle_Loop'],[1.0,'Walk_Loop'],[2.1,'Walk_Loop'],[2.9,'Jog_Fwd_Loop'],[3.9,'Sprint_Loop']];
-  if(sp>=3.9)tw.Sprint_Loop=1;else for(let i=0;i<pts.length-1;i++){const[a,na]=pts[i],[b,nb]=pts[i+1];if(sp<=b){const k=clamp((sp-a)/(b-a),0,1);tw[na]+=1-k;tw[nb]+=k;break;}}
+  const pts=[[0,'Idle_Loop'],[1.0,'Walk_Loop'],[2.25,'Walk_Loop'],[2.9,'Jog_Fwd_Loop'],[3.9,'Sprint_Loop']];
+  if(spA>=3.9)tw.Sprint_Loop=1;else for(let i=0;i<pts.length-1;i++){const[a,na]=pts[i],[b,nb]=pts[i+1];if(spA<=b){const k=clamp((spA-a)/(b-a),0,1);tw[na]+=1-k;tw[nb]+=k;break;}}
   for(const n of M_LOCO)tw[n]*=(1-cr);
-  const cm=clamp(sp/1.2,0,1);tw.Crouch_Idle_Loop=cr*(1-cm);tw.Crouch_Fwd_Loop=cr*cm;
+  const cm=clamp(spA/1.2,0,1);tw.Crouch_Idle_Loop=cr*(1-cm);tw.Crouch_Fwd_Loop=cr*cm;
   let sum=0;for(const n of M_LOCO){W[n]=mW(W[n]||0,tw[n],dt,10);sum+=W[n];}
   let stride=0;for(const n of M_LOCO){W[n]/=sum||1;stride+=W[n]*M_STRIDE[n];}
-  s.lp=((s.lp+dt*sp/Math.max(stride,.5)*dir)%1+1)%1;
+  s.lp=((s.lp+dt*Math.max(sp/Math.max(stride,.5),1.3*s.tw)*dir)%1+1)%1;
   // 상체 덮어쓰기: 조준·재장전·투척·피격
   s.flinch=Math.max(0,(s.flinch||0)-dt*4);s.recoil=Math.max(0,(s.recoil||0)-dt*9);
   s.lw=mW(s.lw||0,(o.dead||o.aim)?0:clamp(((o.crouch||0)-.5)*2,0,1),dt,6);   // 숙이기: 겨누지 않을 때는 총을 내려 듦, 조준·사격 중에는 견착
@@ -971,8 +975,8 @@ function animGLB(s,o,dt){
   const F=W.F=mW(W.F||0,full?1:0,dt,full?30:12);
   for(const n of M_LOCO){const L=A[n+'_L'],U=A[n+'_U'];if(!L)continue;const d=L.getClip().duration;
     L.time=(n==='Idle_Loop'||n==='Crouch_Idle_Loop')?(L.time+dt)%d:s.lp*d;U.time=L.time;
-    const mvW=(W.Walk_Loop+W.Jog_Fwd_Loop+W.Sprint_Loop)*(1-M_AMP),cmW=W.Crouch_Fwd_Loop*(1-M_AMP);
-    const lw=n==='Idle_Loop'?W[n]+mvW:n==='Crouch_Idle_Loop'?W[n]+cmW:W[n]*M_AMP;
+    const mvW=W.Walk_Loop*(1-M_AMP.Walk_Loop)+W.Jog_Fwd_Loop*(1-M_AMP.Jog_Fwd_Loop)+W.Sprint_Loop*(1-M_AMP.Sprint_Loop),cmW=W.Crouch_Fwd_Loop*(1-M_AMP.Crouch_Fwd_Loop);
+    const lw=n==='Idle_Loop'?W[n]+mvW:n==='Crouch_Idle_Loop'?W[n]+cmW:W[n]*M_AMP[n];
     L.setEffectiveWeight(lw*(1-F));U.setEffectiveWeight(W[n]*(1-S)*(1-F));}
   const ov=(k,w,u)=>{const a=A[k+'_U'];if(!a)return;a.setEffectiveWeight(w*sc*(1-F));if(u!=null&&u>=0)a.time=Math.min(.999,u)*a.getClip().duration;};
   if(A.Pistol_Idle_Loop_U){const a=A.Pistol_Idle_Loop_U;a.time=(a.time+dt)%a.getClip().duration;}ov('Pistol_Idle_Loop',W.oPistol_Idle_Loop,null);
@@ -1548,9 +1552,9 @@ function updBullets(dt){
   }
 }
 function damage(c,dmg,dx,dz,hx,hz,opt){
-  if(c===P){if(P.dead)return;P.hp-=dmg;pm.flinch=1;pm.fs=Math.random()<.5?1:-1;P.lastHit=time;vig=Math.min(1,vig+.45);shake=Math.max(shake,.18);snd('hurt');buzz(25);impact(hx,hz,1.2,'blood',dx,dz);if(P.hp<=0)die();return;}
+  if(c===P){if(P.dead)return;P.hp-=dmg;P.slow=.3;pm.flinch=1;pm.fs=Math.random()<.5?1:-1;P.lastHit=time;vig=Math.min(1,vig+.45);shake=Math.max(shake,.18);snd('hurt');buzz(25);impact(hx,hz,1.2,'blood',dx,dz);if(P.hp<=0)die();return;}
   const hd=!!(opt&&opt.head),bl=!!(opt&&opt.blast);if(hd)dmg*=c.kind==='boss'?1.6:c.kind==='elite'?2.5:4;
-  c.hp-=dmg;if(c.kind==='boss')bossHurt(c);hitMark(c.x,c.z,c.hp<=0&&!c.dead);c.flash=.08;c.s.flinch=1;c.s.hh=hd;c.s.fs=Math.random()<.5?1:-1;c.alert=true;c.seen=time;c.lx=P.x;c.lz=P.z;if(c.mode!=='fight'){c.mode='fight';c.fs='react';c.t=rnd(.2,.4);c.cov=null;c.path=null;}impact(hx,hz,1.2,'blood',dx,dz);if(!sfx('imp_metal',P.x,1.5,P.z,{gain:.3,rate:1.9,noOcc:true}))snd('hit',.8);
+  c.hp-=dmg;if(c.kind==='boss')bossHurt(c);hitMark(c.x,c.z,c.hp<=0&&!c.dead);c.flash=.08;c.slow=.35;c.s.flinch=1;c.s.hh=hd;c.s.fs=Math.random()<.5?1:-1;c.alert=true;c.seen=time;c.lx=P.x;c.lz=P.z;if(c.mode!=='fight'){c.mode='fight';c.fs='react';c.t=rnd(.2,.4);c.cov=null;c.path=null;}impact(hx,hz,1.2,'blood',dx,dz);if(!sfx('imp_metal',P.x,1.5,P.z,{gain:.3,rate:1.9,noOcc:true}))snd('hit',.8);
   if(c.hp<=0&&!c.dead){c.dead=true;c.dt=0;if(c.beam){c.beam.visible=false;c.btip.visible=false;}if(c.laser)c.laser.visible=false;c.s.g.rotation.y=Math.atan2(-dx,-dz)+rnd(-.35,.35);
     {const pd=Math.hypot(P.x-c.x,P.z-c.z),close=pd<2.6;c.s.dk=(bl||(close&&Math.random()<.6)||(hd&&Math.random()<.3))?'Hit_Knockback':'Death01';c.s.drate=bl?1.15:rnd(.9,1.2);c.s.animDone=false;const kv=bl?rnd(3.5,5.5):close?2:1.1;c.kv={x:dx*kv,z:dz*kv};if(hd)toast('헤드샷',.5);}
     dropGun(c);{const d=blood(c.x+dx*.6,c.z+dz*.6,.2);d.grow=1.7;d.g=.12;d.life=40;}kills++;$('kills').textContent='처치 '+kills;
@@ -1783,6 +1787,7 @@ function updPlayer(dt){
       speed=P.sprint?4.0:(P.cover&&P.crouch>.5?1.2:2.0)*Math.min(1,inp.mlen/.85);
       if(!P.sprint&&(aiming||firing)){const rl=Math.atan2(mdx,mdz)-P.yaw;speed*=1-.15*Math.abs(Math.sin(rl))-.25*Math.max(0,-Math.cos(rl));}}
     else P.sprint=false;
+    if(P.slow>0){P.slow-=dt;speed*=1-.25*clamp(P.slow/.3,0,1);}   // 맞으면 잠깐 느려짐
     const ac=Math.min(1,dt*(speed>0?13:17));
     P.vx=lerp(P.vx,mdx*speed,ac);P.vz=lerp(P.vz,mdz*speed,ac);}
   if(P.sprint&&!P.wasSp)buzz(12);P.wasSp=P.sprint;
@@ -1890,6 +1895,10 @@ function enemyThrow(e,tx,tz){const d=Math.hypot(tx-e.x,tz-e.z),ux=(tx-e.x)/(d||1
      · 플레이어가 오래 숨어 있으면 일부는 밀고 들어오고, 한 명은 옆으로 돌아 들어감(측면 공격), 수류탄으로 몰아냄
      · 체력이 낮으면 더 먼 엄폐로 후퇴, 탄창이 비면 숨어서 재장전 */
 let stillT=0,pathLeft=2;   // pathLeft: 한 화면에 길찾기는 최대 2명 (나머지는 다음 화면)
+/* 적 관성: 약 0.2초에 걸쳐 속도를 내고 줄임(m/s²), 몸은 초당 약 460도(교전)·290도(경계)까지만 돌아감 */
+const E_ACC=12,E_TURN=8,E_TURNG=5;
+const ease2=(sp,l)=>Math.min(sp,Math.sqrt(2*E_ACC*Math.max(0,l))*.8+.15);   // 멈출 곳이 가까우면 미리 줄임
+const aimedAt=(e,a,t)=>Math.abs(norm(a-e.yaw))<t;
 function updEnemies(dt){
   pathLeft=2;if(navDirty){navDirty=false;buildNav();}   // 유리·소화기가 사라지면 길찾기 지도 갱신
   eGrenCD-=dt;stillT=Math.hypot(P.vx,P.vz)<.5?stillT+dt:0;
@@ -1918,8 +1927,8 @@ function updEnemies(dt){
       if(!e.path)return Math.hypot(tx-e.x,tz-e.z)<.4;
       let w=e.path[e.pi];while(w&&Math.hypot(w.x-e.x,w.z-e.z)<.28){e.pi++;w=e.path[e.pi];}
       if(!w){e.path=null;return true;}
-      const ddx=w.x-e.x,ddz=w.z-e.z,l=Math.hypot(ddx,ddz);const st=Math.min(l,sp*dt);e.x+=ddx/l*st;e.z+=ddz/l*st;spd=sp;moved=true;face=Math.atan2(ddx,ddz);return false;};
-    const step=(tx,tz,sp)=>{const ddx=tx-e.x,ddz=tz-e.z,l=Math.hypot(ddx,ddz);if(l<.08)return true;const st=Math.min(l,sp*dt);e.x+=ddx/l*st;e.z+=ddz/l*st;spd=sp;moved=true;return false;};
+      const ddx=w.x-e.x,ddz=w.z-e.z,l=Math.hypot(ddx,ddz);if(e.pi>=e.path.length-1)sp=ease2(sp,l);const st=Math.min(l,sp*dt);e.x+=ddx/l*st;e.z+=ddz/l*st;spd=sp;moved=true;face=Math.atan2(ddx,ddz);return false;};
+    const step=(tx,tz,sp)=>{const ddx=tx-e.x,ddz=tz-e.z,l=Math.hypot(ddx,ddz);if(l<.08)return true;sp=ease2(sp,l);const st=Math.min(l,sp*dt);e.x+=ddx/l*st;e.z+=ddz/l*st;spd=sp;moved=true;return false;};
     e.pt-=dt;
     if(e.kind==='sniper'){if(e.cd>0)e.cd-=dt;   // 저격수: 제자리, 보이면 1.3초 레이저 조준 후 한 발(40)
       if(see&&!(e.stun>0)&&!(e.cd>0)){face=toP;if(!(e.aimT>0))sndAt('beep',e.x,e.z,.6);e.aimT=(e.aimT||0)+dt;updLaser(e,true,Math.min(1,e.aimT/1.3));
@@ -1928,7 +1937,7 @@ function updEnemies(dt){
     else if(e.mode==='guard'){face=e.hy+Math.sin(time*.45+e.ph)*.55;}
     else if(e.mode==='invest'){if(e.wait>0){e.wait-=dt;face=Math.atan2(e.ix-e.x,e.iz-e.z);}else if(go(e.ix,e.iz,1.9)||e.nopath){e.nopath=false;e.mode='search';e.t=rnd(2.5,4);e.sy=e.yaw;}}
     else if(e.mode==='search'){face=e.sy+Math.sin((4-e.t)*1.7)*1.3;if(e.t<=0)e.mode='return';}
-    else if(e.mode==='return'){if(e.nopath){e.nopath=false;e.hx=e.x;e.hz=e.z;}if(go(e.hx,e.hz,1.6)){e.mode='guard';e.alert=false;e.yaw=e.hy;}}
+    else if(e.mode==='return'){if(e.nopath){e.nopath=false;e.hx=e.x;e.hz=e.z;}if(go(e.hx,e.hz,1.6)){e.mode='guard';e.alert=false;}}
     else if(e.mode==='fight'){
       const lost=time-e.seen,lx=e.lx,lz=e.lz;
       if(lost>(e.reinf?999:22)){e.mode='search';e.t=rnd(2.5,4);e.sy=e.yaw;e.cov=null;e.role=null;}
@@ -1946,7 +1955,7 @@ function updEnemies(dt){
           if((!e.cov||(e.fs!=='move'&&!coverOK(e.cov.x,e.cov.z,lx,lz)&&e.t<=0))&&e.pt<=0&&e.fs!=='fire'){e.cov=findCover(e,lx,lz,false);e.pt=.6;if(e.cov){e.fs='move';e.path=null;}}
           if(e.fs==='react'){face=toP;if(e.t<=0){if(e.cov)e.fs='move';else{e.fs='fire';e.shots=4+Math.floor(Math.random()*3);e.t=0;}}}
           else if(e.fs==='move'){if(e.nopath){e.nopath=false;e.cov=null;}if(e.cov&&go(e.cov.x,e.cov.z,2.6)){e.fs='hide';e.t=rnd(.3,.8);}
-            if(see&&e.mcd<=0){shootE(e,dist,.06);e.mcd=rnd(.45,.8);face=toP;}e.mcd=(e.mcd||0)-dt;if(!e.cov){e.fs='fire';e.shots=3;}}
+            if(see)face=toP;if(see&&e.mcd<=0&&aimedAt(e,toP,.3)){shootE(e,dist,.06);e.mcd=rnd(.45,.8);}e.mcd=(e.mcd||0)-dt;if(!e.cov){e.fs='fire';e.shots=3;}}
           else if(e.fs==='hide'){crouchT=1;face=Math.atan2(lx-e.x,lz-e.z);if(e.t>1.1&&e.mag>0)e.t=1.1;
             if(e.mag<=0){if(e.t<=0){e.t=2.2;e.mag=-1;}}else if(e.mag===-1&&e.t<=0)e.mag=12;
             if(e.t<=0&&e.mag>0){const tall=e.cov&&!behindLowSpot(e,lx,lz);e.peek=tall?peekSpot(e,lx,lz):null;e.fs='peek';e.t=rnd(.2,.32);e.home2={x:e.x,z:e.z};}
@@ -1958,20 +1967,27 @@ function updEnemies(dt){
           else if(e.fs==='fire'){face=see?toP:Math.atan2(lx-e.x,lz-e.z);
             if(!e.cov&&see&&dist>2){const sx=-dz/dist,sz=dx/dist,sd=(e.sd2=e.sd2||(Math.random()<.5?1:-1));const nx=e.x+sx*sd*1.2*dt,nzz=e.z+sz*sd*1.2*dt;if(navFree(Math.round((nx-NAV.x0)/NAV.s),Math.round((nzz-NAV.z0)/NAV.s))){e.x=nx;e.z=nzz;moved=true;spd=1.2;}if(Math.random()<dt*.5)e.sd2=-sd;}   // 엄폐 없으면 옆으로 움직이며 사격
             if(e.t<=0){if(!see&&!e.cov&&lost>1.5&&e.mag>0){e.role='press';e.path=null;}else if(!see||e.mag<=0){e.fs=e.cov?'hide':'react';e.t=e.mag<=0?.1:rnd(.4,.8);if(e.peek&&e.home2)e.fs='back';}
-              else{shootE(e,dist,0);e.shots--;e.t=.12;if(e.shots<=0){e.t=rnd(.45,.9);if(e.cov){if(e.peek&&e.home2)e.fs='back';else e.fs='hide';}else{e.fs='fire';e.shots=3+Math.floor(Math.random()*3);}}}}}
+              else if(aimedAt(e,toP,.3)){shootE(e,dist,0);e.shots--;e.t=.12;if(e.shots<=0){e.t=rnd(.45,.9);if(e.cov){if(e.peek&&e.home2)e.fs='back';else e.fs='hide';}else{e.fs='fire';e.shots=3+Math.floor(Math.random()*3);}}}}}
         }
       }
     }
+    // 관성: 가려는 속도로 한 번에 바뀌지 않게 하고, 맞은 직후에는 느려짐
+    {if(e.slow>0)e.slow-=dt;const k=1-(e.kind==='boss'?.25:.6)*clamp((e.slow||0)/.35,0,1),id=1/Math.max(dt,1e-4);
+      let ax=(e.x-ex0)*id*k-(e.mx||0),az=(e.z-ez0)*id*k-(e.mz||0);const al=Math.hypot(ax,az),am=E_ACC*dt;if(al>am){ax*=am/al;az*=am/al;}
+      e.mx=(e.mx||0)+ax;e.mz=(e.mz||0)+az;if(!moved&&Math.hypot(e.mx,e.mz)<.05)e.mx=e.mz=0;
+      e.x=ex0+e.mx*dt;e.z=ez0+e.mz*dt;if(e.mx||e.mz)resolve(e,.4);
+      const rx=(e.x-ex0)*id,rz=(e.z-ez0)*id;if(Math.hypot(rx,rz)<Math.hypot(e.mx,e.mz)){e.mx=rx;e.mz=rz;}}   // 벽에 막힌 만큼은 속도를 잃음
     // 움직임 마무리: 막히면 다시 길찾기, 서로 밀어내기 후 장애물 밖으로
-    if(moved){resolve(e,.4);const mv=Math.hypot(e.x-ex0,e.z-ez0);if(spd>0&&mv<spd*dt*.3){e.stuck=(e.stuck||0)+dt;if(e.stuck>.6){e.path=null;e.pt=0;e.stuck=0;}}else e.stuck=0;e.walk+=dt*6;}
-    for(const o of E){if(o===e||o.dead)continue;const ax=e.x-o.x,az=e.z-o.z,d=Math.hypot(ax,az);if(d<.8&&d>0){e.x=o.x+ax/d*.8;e.z=o.z+az/d*.8;}}
+    if(moved){const mv=Math.hypot(e.x-ex0,e.z-ez0);if(spd>0&&mv<spd*dt*.3){e.stuck=(e.stuck||0)+dt;if(e.stuck>.6){e.path=null;e.pt=0;e.stuck=0;}}else e.stuck=0;e.walk+=dt*6;}
+    for(const o of E){if(o===e||o.dead)continue;const ax=e.x-o.x,az=e.z-o.z,d=Math.hypot(ax,az);if(d<.8&&d>0){const q=Math.min(.8-d,3*dt);e.x+=ax/d*q;e.z+=az/d*q;}}
     {const ax=e.x-P.x,az=e.z-P.z,d=Math.hypot(ax,az);if(d<.8&&d>0&&!P.dead){e.x=P.x+ax/d*.8;e.z=P.z+az/d*.8;}}
     resolve(e,.4);resolve(e,.4);
-    if(face!==null)e.yaw=angLerp(e.yaw,face,Math.min(1,dt*(e.stun>0?2:moved&&!see?7:9)));
+    {const wm=e.stun>0?2:e.mode==='fight'?E_TURN:E_TURNG,d=face===null?0:norm(face-e.yaw),w=clamp(d*(e.stun>0?2:moved&&!see?7:9),-wm,wm),q=60*dt;
+      e.yv=Math.abs(w)<Math.abs(e.yv||0)&&w*(e.yv||0)>=0?w:clamp(w,(e.yv||0)-q,(e.yv||0)+q);const t=e.yv*dt;e.yaw=norm(e.yaw+(Math.abs(t)>Math.abs(d)&&t*d>0?d:t));}
     if(e.mode==='guard'&&coverNear(e,.4))crouchT=1;
     e.cover=crouchT?coverNear(e,.4):null;
     e.crouch=lerp(e.crouch,crouchT,Math.min(1,dt*9));
-    const ik=Math.min(1,dt*10);e.vx=lerp(e.vx||0,(e.x-ex0)/Math.max(dt,1e-4),ik);e.vz=lerp(e.vz||0,(e.z-ez0)/Math.max(dt,1e-4),ik);e.stepA=(e.stepA||0)+Math.hypot(e.vx,e.vz)*dt;if(e.stepA>.75){e.stepA=0;sfx('step_hard',e.x,.05,e.z,{gain:.3});}
+    const ik=Math.min(1,dt*18);e.vx=lerp(e.vx||0,(e.x-ex0)/Math.max(dt,1e-4),ik);e.vz=lerp(e.vz||0,(e.z-ez0)/Math.max(dt,1e-4),ik);e.stepA=(e.stepA||0)+Math.hypot(e.vx,e.vz)*dt;if(e.stepA>.75){e.stepA=0;sfx('step_hard',e.x,.05,e.z,{gain:.3});}
     const vis=Math.abs(e.x-camT.x)<17&&Math.abs(e.z-camT.z)<14;s.g.visible=vis;
     const aimA=e.mode==='fight'&&(e.fs==='peek'||e.fs==='fire'||e.fs==='react'||(e.fs==='move'&&see));
     if(vis)animSoldier(s,{vx:e.vx,vz:e.vz,yaw:e.yaw,crouch:e.crouch,sprint:spd>2.3&&!aimA,roll:-1,aim:aimA,reload:e.mag===-1?1-Math.max(0,e.t)/2.2:-1,thr:e.thrT>0?1-e.thrT/.55:-1},dt);
@@ -1982,9 +1998,9 @@ function updEnemies(dt){
 }
 function behindLowSpot(e,px,pz){const h=firstHit(px,pz,e.x-px,e.z-pz,.8);return !!h&&h.o.h<1.2;}
 /* 적 사격 한 발 (플레이어가 멈춰 있으면 조금 더 정확, 움직이며 쏘면 덜 정확) */
-function shootE(e,dist,extra){const s=e.s;e.yaw=angLerp(e.yaw,Math.atan2(P.x-e.x,P.z-e.z),.6);
-  const sp=.075+(P.sprint?.05:0)+(P.roll>0?.06:0)+(dist>12?.03:0)-(stillT>1.2?.02:0)-(e.kind==='elite'||e.kind==='boss'?.025:0)+extra;
-  fire('e',e.x,e.z,e.yaw,sp,42,8,1.3-.35*e.crouch,{d:dist,ty:1.3-.55*P.crouch});s.recoil=1;if(e.mag>0)e.mag--;
+function shootE(e,dist,extra){const s=e.s,sa=angLerp(e.yaw,Math.atan2(P.x-e.x,P.z-e.z),.6);   // 몸을 꺾지 않고 총알 방향만 보정
+  const sp=.084+(P.sprint?.05:0)+(P.roll>0?.06:0)+(dist>12?.03:0)-(stillT>1.2?.02:0)-(e.kind==='elite'||e.kind==='boss'?.025:0)+extra;
+  fire('e',e.x,e.z,sa,sp,42,8,1.3-.35*e.crouch,{d:dist,ty:1.3-.55*P.crouch});s.recoil=1;if(e.mag>0)e.mag--;
   let mx=e.x+Math.sin(e.yaw)*1.05,mz=e.z+Math.cos(e.yaw)*1.05,my=1.32;if(s.muzzle){s.muzzle.getWorldPosition(mzV);mx=mzV.x;my=mzV.y;mz=mzV.z;}muzzleFx(mx,my,mz,false);if(!sfx('rifle',mx,my,mz))snd('eshot',Math.max(.25,1-dist/30));
   {const cx=Math.cos(e.yaw),cz=-Math.sin(e.yaw);const c=new THREE.Mesh(geo.casing,fmat.casing);c.position.set(e.x+cx*.25,my,e.z+cz*.25);scene.add(c);const ce={m:c,vx:cx*rnd(2,3.5),vy:rnd(2,3.5),vz:cz*rnd(2,3.5),life:10,max:10,grav:16,s:1,spin:rnd(-20,20),bounce:true,stay:true};fxs.push(ce);keepFx(ce);}}
 
