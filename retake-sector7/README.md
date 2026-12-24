@@ -6,7 +6,7 @@
 
 1. GitHub에서 저장소 pixel-front 의 retake-sector7 폴더에 들어 있습니다.
 2. 이 폴더 안의 파일을 **폴더 구조 그대로** 모두 올립니다.
-   - `index.html`, `og.jpg`, `icon.png`, `soldier_male.json`, `hostage_f.json`, `snd/` 폴더(47개 파일)
+   - `index.html`, `og.jpg`, `icon.png`, `soldier_male.json`, `hostage_f.json`, `snd/` 폴더(47개 파일), `lib/` 폴더(그래픽 라이브러리)
 3. 저장소 Settings → Pages → Branch를 `main` / `(root)`로 두고 Save.
 4. 1~2분 뒤 `https://moolpaas81-ui.github.io/pixel-front/retake-sector7/` 에서 실행됩니다.
 
@@ -20,4 +20,4 @@
 ## 주의
 
 - 파일을 더블클릭해서 바로 열면(주소가 `file://`) 모델·소리를 못 불러와 기본 모형으로 나옵니다. 꼭 GitHub Pages 주소로 여세요.
-- 그래픽 라이브러리(three.js)는 인터넷(cdnjs, jsdelivr)에서 받아 오므로 인터넷 연결이 필요합니다.
+- 그래픽 라이브러리(three.js r128, MIT 라이선스)는 `lib/` 폴더에 들어 있습니다. 외부 사이트에서 받아 오지 않습니다.
