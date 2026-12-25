@@ -1,0 +1,8 @@
+{
+  "name": "retake-check",
+  "private": true,
+  "type": "module",
+  "description": "RETAKE SECTOR 7 배포 전 실제 화면 방식 자동 점검",
+  "scripts": { "check": "node check.mjs" },
+  "dependencies": { "playwright": "1.63.0" }
+}

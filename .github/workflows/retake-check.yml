@@ -1,0 +1,29 @@
+name: RETAKE SECTOR 7 점검
+
+on:
+  pull_request:
+    paths: ['retake-sector7/**', 'tools/retake-check/**', '.github/workflows/retake-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 점검 (${{ matrix.missions }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        missions: ['practice,1,2,4', '3,5,6', '7,8,9,12', '10,11']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: tools/retake-check
+      - run: npx playwright install --with-deps chromium
+        working-directory: tools/retake-check
+      - run: node tools/retake-check/check.mjs --jobs 2 --only ${{ matrix.missions }}
